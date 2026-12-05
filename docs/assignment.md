@@ -41,3 +41,16 @@ circumvention features.
   under thread parallelism; output paths confined to the chosen directory.
 - **No circumvention by design:** encrypted playlists refused in the parser,
   403s produce guidance (your UA/referer/your cookies), never bypass logic.
+
+## 4. Implementation walkthrough
+**Resolve:** `info.resolve_url_media` opens the URL, classifies by
+extension/Content-Type, follows redirects; pages go to the HTML extractor,
+playlists expand to format candidates (HLS variants / DASH representations).
+**Select:** `--format best|worst|bestaudio|all|<index>|<id>` plus
+`--playlist-items`, `--match-filter`, title regexes narrow the list.
+**Download:** direct files stream with Range-resume + retries + optional
+rate/size limits; HLS/DASH fetch init+segments (threaded, order-preserved)
+to a `.part` file, then atomically rename. The download-archive records
+finished URLs+format ids so batch re-runs skip completed work.
+**Finish:** optional ffmpeg steps — audio extraction (quality 0–10),
+subtitle conversion/embedding — and `--exec` post-download hooks.
