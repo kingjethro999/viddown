@@ -206,3 +206,20 @@ class TestPlaylistControls(CliCase):
             self.assertEqual(self.run_cli("-P", str(self.dir), "--no-progress", "--download-archive", str(arch), s.url("/vid.mp4"))[0], 0)
             code, out, _ = self.run_cli("-P", str(self.dir), "--no-progress", "--download-archive", str(arch), "--break-on-existing", s.url("/vid.mp4"))
             self.assertEqual(code, 0)
+
+class TestStdinAndIgnoreConfig(CliCase):
+    def test_urls_from_stdin(self):
+        with StubServer() as s:
+            with patch("sys.stdin", io.StringIO(s.url("/vid.mp4") + "\n# comment\n")):
+                code, _, err = self.run_cli("--urls-from-stdin", "--no-progress", "-P", str(self.dir))
+                self.assertEqual(code, 0, err)
+            self.assertTrue(list(self.dir.glob("*.mp4")))
+    def test_ignore_config(self):
+        home = self.dir/"home"; home.mkdir(exist_ok=True)
+        cfg_dir = self.dir/"cfg-out"; cfg_dir.mkdir()
+        (home/"config.toml").write_text(f'output_dir = "{cfg_dir}"\n', encoding="utf-8")
+        cli_dir = self.dir/"cli-out"; cli_dir.mkdir()
+        with StubServer() as s:
+            code, _, err = self.run_cli("--ignore-config", "--no-progress", "-P", str(cli_dir), s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            self.assertTrue(list(cli_dir.glob("*.mp4"))); self.assertEqual(list(cfg_dir.glob("*.mp4")), [])
