@@ -51,8 +51,12 @@ def gather_urls(args) -> list[str]:
 
 def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) -> list:
     written = []
+    langs = None
+    if getattr(args, "sub_langs", None):
+        langs = {s.strip() for s in args.sub_langs.split(",") if s.strip()}
     for cand in info.candidates:
         if cand.kind != "subtitle": continue
+        if langs is not None and (cand.language or "und") not in langs: continue
         data, _ = client.fetch_bytes(cand.url, info.headers)
         stem = sanitize_filename(cand.title or info.title or "subtitle", restrict=args.restrict_filenames)
         lang = sanitize_filename(cand.language or "und", restrict=True)
@@ -92,6 +96,11 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
             if not args.quiet: print(f"Skipping (--reject-title): {url}")
             return 0
         # EXTRA-AFTER-RESOLVE
+        if getattr(args, "list_subs", False):
+            subs = [c for c in info.candidates if c.kind == "subtitle"]
+            if not subs: print("No subtitles found.")
+            for c in subs: print(f"{c.format_id} {c.language or 'und'} {c.ext or '-'} {c.url}")
+            return 0
         for tmpl in (getattr(args, "print_templates", None) or []):
             fields = {"title": info.title or "", "id": (info.candidates[0].format_id if info.candidates else ""),
                       "ext": (info.candidates[0].ext if info.candidates else "") or "", "index": 1,
@@ -191,6 +200,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--write-info-json", action="store_true", help="write <title>.info.json alongside")
     p.add_argument("--write-subs", action="store_true", help="download subtitle tracks found on pages")
     p.add_argument("--convert-subs", default=None, choices=["srt", "vtt", "ass"], help="convert downloaded subtitles to this format (ffmpeg)")
+    p.add_argument("--list-subs", action="store_true", help="list subtitle tracks and exit")
+    p.add_argument("--sub-langs", default=None, help="only these subtitle languages, comma-separated (e.g. en,fr)")
     p.add_argument("--write-thumbnail", action="store_true", help="download the page thumbnail (og:image) alongside")
     p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
