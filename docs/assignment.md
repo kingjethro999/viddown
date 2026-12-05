@@ -16,3 +16,15 @@ and audio extraction, while being explicit about legal/ethical limits.
 Success criteria: one command per task; playlists assembled correctly;
 interrupted downloads resume; failures explain themselves; zero
 circumvention features.
+
+## 2. Background: how web video is delivered
+- **Progressive files** (.mp4/.webm): one file, HTTP Range allows resume.
+- **HLS (.m3u8):** a text playlist references small segments (.ts/fMP4);
+  a *master* playlist lists variant streams (bitrate/resolution). The
+  client downloads segments in order — that assembly is VidDown's job.
+- **DASH (.mpd):** XML manifest; representations + SegmentTemplate
+  (`$Number$`, timelines) or SegmentList describe segment URLs.
+- **HTML pages:** players expose media via `<video>/<source>`, OpenGraph
+  `og:video`, or script-embedded CDN URLs — heuristically extractable.
+- **Encrypted variants** (EXT-X-KEY AES/SAMPLE-AES, Widevine) exist to
+  enforce licences; downloading them means decryption = circumvention.
