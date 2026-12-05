@@ -75,3 +75,48 @@ class _Extractor(HTMLParser):
             if self.stack: self.stack.pop()
     def handle_data(self, data):
         if self.in_title: self.title_parts.append(data)
+
+def _finalize(info_candidates: list[MediaCandidate]) -> list[MediaCandidate]:
+    seen = set(); out = []
+    for c in info_candidates:
+        key = (c.url, c.kind)
+        if key in seen: continue
+        seen.add(key); out.append(c)
+    for i, c in enumerate(out, 1): c.format_id = str(i)
+    return out
+
+def extract_from_html(html: str, base_url: str) -> MediaInfo:
+    validate_url(base_url)
+    parser = _Extractor(base_url); parser.feed(html or "")
+    meta = parser.meta
+    title = meta.get("og:title") or meta.get("twitter:title") or "".join(parser.title_parts).strip() or None
+    ordered: list[MediaCandidate] = []
+    for key in ("og:video", "og:video:url", "og:video:secure_url", "twitter:player:stream"):
+        url = meta.get(key)
+        if url:
+            abs_url = resolve_url(base_url, url)
+            ordered.append(MediaCandidate(url=abs_url, kind=_kind_for(abs_url), ext=_ext_for(abs_url) or None,
+                                          protocol=classify_url(abs_url), source="meta", title=title))
+    og_image = meta.get("og:image")
+    if og_image:
+        abs_url = resolve_url(base_url, og_image)
+        ordered.append(MediaCandidate(url=abs_url, kind="image", ext=_ext_for(abs_url) or None, protocol="media", source="meta"))
+    ordered.extend(parser.raw)
+    # Bare media URLs anywhere in the raw HTML (scripts/CDN links etc.).
+    for m in _MEDIA_URL_RE.finditer(html or ""):
+        url = m.group(0).rstrip(".,;")
+        ordered.append(MediaCandidate(url=url, kind=_kind_for(url), ext=_ext_for(url) or None,
+                                      protocol=classify_url(url), source="regex"))
+    parsed = urlparse(base_url)
+    headers = {"Referer": base_url}
+    if parsed.scheme and parsed.netloc: headers["Origin"] = f"{parsed.scheme}://{parsed.netloc}"
+    return MediaInfo(webpage_url=base_url, title=title, candidates=_finalize(ordered), headers=headers)
+
+def extract_from_text(text: str, base_url: str) -> MediaInfo:
+    validate_url(base_url)
+    ordered = []
+    for m in _MEDIA_URL_RE.finditer(text or ""):
+        url = m.group(0).rstrip(".,;")
+        ordered.append(MediaCandidate(url=url, kind=_kind_for(url), ext=_ext_for(url) or None,
+                                      protocol=classify_url(url), source="regex"))
+    return MediaInfo(webpage_url=base_url, title=None, candidates=_finalize(ordered), headers={"Referer": base_url})
