@@ -8,19 +8,23 @@ AUDIO_FORMATS = {"mp3", "aac", "wav", "opus", "flac", "m4a"}
 
 def find_ffmpeg() -> str | None: return shutil.which("ffmpeg")
 
-def build_audio_command(ffmpeg: str, src, dest, audio_format: str) -> list[str]:
+def build_audio_command(ffmpeg: str, src, dest, audio_format: str, quality: int | None = None) -> list[str]:
     fmt = audio_format.lower().lstrip(".")
     if fmt not in AUDIO_FORMATS: raise ValidationError(f"unsupported audio format {audio_format!r}; choose from {sorted(AUDIO_FORMATS)}")
     codec = {"mp3": ["-codec:a", "libmp3lame", "-q:a", "2"], "m4a": ["-codec:a", "aac"],
              "aac": ["-codec:a", "aac"], "wav": ["-codec:a", "pcm_s16le"],
              "flac": ["-codec:a", "flac"], "opus": ["-codec:a", "libopus", "-q:a", "2"]}[fmt]
+    if quality is not None:
+        if not isinstance(quality, int) or not 0 <= quality <= 10:
+            raise ValidationError(f"audio quality must be an integer 0-10, got {quality!r}")
+        if "-q:a" in codec: codec[codec.index("-q:a") + 1] = str(quality)
     return [ffmpeg, "-y", "-i", str(src), "-vn", *codec, str(dest)]
 
-def extract_audio(src, dest, audio_format: str = "mp3", ffmpeg: str | None = None) -> Path:
+def extract_audio(src, dest, audio_format: str = "mp3", ffmpeg: str | None = None, quality: int | None = None) -> Path:
     exe = ffmpeg or find_ffmpeg()
     if not exe: raise UnsupportedError("--extract-audio needs ffmpeg on PATH (install ffmpeg, or download without it)")
     dest = Path(dest)
-    proc = subprocess.run(build_audio_command(exe, src, dest, audio_format), capture_output=True, text=True)
+    proc = subprocess.run(build_audio_command(exe, src, dest, audio_format, quality), capture_output=True, text=True)
     if proc.returncode != 0:
         tail = (proc.stderr or "").strip().splitlines()[-5:]
         raise DownloadError(f"ffmpeg audio extraction failed:\n" + "\n".join(tail))
