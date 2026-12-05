@@ -176,3 +176,12 @@ class TestListSubs(CliCase):
             idx = self.local_index(s)
             code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-subs", "--sub-langs", "fr", s.url("/page.html"))
             self.assertEqual(code, 0, err); self.assertEqual(list(self.dir.glob("*.vtt")), [])  # en filtered out
+
+class TestMatchFilterCli(CliCase):
+    def test_match_filter_keeps_mp4_only(self):
+        with StubServer() as s:
+            code, out, err = self.run_cli("--match-filter", "ext = mp3", "-F", s.url("/page.html"))
+            self.assertEqual(code, 0, err)
+            self.assertIn("mp3", out); self.assertNotIn("webm", out)
+    def test_invalid_match_filter_exit2(self):
+        self.assertEqual(self.run_cli("--match-filter", "bogus < 1", "https://example.com/v.mp4")[0], 2)
