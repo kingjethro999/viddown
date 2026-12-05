@@ -146,3 +146,12 @@ class TestCookiesAndReferer(CliCase):
             self.assertEqual(code, 0, err)
             code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "--add-header", "Referer: https://example.com/start", "--force", s.url("/echo-referer"))
             self.assertEqual(code, 0, err)
+
+class TestWriteThumbnail(CliCase):
+    def test_thumbnail_downloaded(self):
+        with StubServer() as s:
+            idx = self.local_index(s)
+            code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-thumbnail", s.url("/page.html"))
+            self.assertEqual(code, 0, err)
+            thumbs = [f for f in self.dir.glob("*.jpg")]
+            self.assertEqual(len(thumbs), 1); self.assertIn(b"FAKEJPEG", thumbs[0].read_bytes())
