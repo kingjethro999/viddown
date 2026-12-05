@@ -11,7 +11,7 @@ from .client import HttpClient
 from .config import build_config
 from .downloader import DownloadOptions, Downloader, select_candidates
 from .errors import DownloadError, ValidationError, VidDownError
-from .ffmpeg import extract_audio
+from .ffmpeg import embed_subtitles, extract_audio
 from .headers import USER_AGENTS, load_cookies_txt, parse_headers
 from .info import format_candidates, resolve_url_media
 from .naming import sanitize_filename, unique_path
@@ -49,7 +49,8 @@ def gather_urls(args) -> list[str]:
             if line and not line.startswith("#"): urls.append(line)
     return [validate_url(u) for u in urls]
 
-def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) -> None:
+def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) -> list:
+    written = []
     for cand in info.candidates:
         if cand.kind != "subtitle": continue
         data, _ = client.fetch_bytes(cand.url, info.headers)
@@ -60,7 +61,9 @@ def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) 
         dest = unique_path(dest, overwrite=args.force)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
+        written.append(dest)
         if not args.quiet: print(f"[{cand.format_id}] Downloaded subtitles -> {dest}")
+    return written
 
 def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
     try:
@@ -96,6 +99,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         output_dir = args.output_dir or cfg.output_dir or "."
         from .archive import DownloadArchive
         archive = DownloadArchive(args.download_archive) if getattr(args, "download_archive", None) else None
+        media_results = []
         for idx, cand in enumerate(candidates, 1):
             progress = Progress(enabled=not args.quiet and not getattr(args, "no_progress", False))
             opts = DownloadOptions(output_dir=output_dir, output_template=args.output,
@@ -108,6 +112,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                 if not args.quiet: print(f"[{cand.format_id}] Skipped (archive): {cand.url}")
                 continue
             if not args.quiet: print(f"[{cand.format_id}] Downloaded -> {result.path} ({result.bytes_downloaded} bytes)")
+            media_results.append(result)
             # EXTRA-AFTER-DOWNLOAD
             if getattr(args, "extract_audio", False) and result.path is not None:
                 audio_dest = result.path.with_suffix("." + args.audio_format.lower().lstrip("."))
@@ -121,7 +126,12 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         if getattr(args, "write_subs", False):
             class _O: pass
             o = _O(); o.output_dir = output_dir
-            _download_subtitles(info, client, o, args, len(candidates) > 1)
+            sub_paths = _download_subtitles(info, client, o, args, len(candidates) > 1)
+            if getattr(args, "embed_subs", False) and media_results and sub_paths and media_results[0].path is not None:
+                src = media_results[0].path
+                dest = src.with_name(f"{src.stem} [subbed].mp4")
+                embed_subtitles(src, sub_paths[0], dest)
+                if not args.quiet: print(f"Embedded subtitles -> {dest}")
         return 0
     except VidDownError as exc:
         print(f"ERROR: {exc}", file=sys.stderr); return 1
@@ -158,6 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
     p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
+    p.add_argument("--embed-subs", action="store_true", help="embed downloaded subtitles into the video with ffmpeg (implies --write-subs)")
     p.add_argument("--sleep-interval", type=float, default=0.0, help="seconds to sleep between downloads")
     p.add_argument("--match-title", default=None, help="only download if title matches this regex")
     p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
