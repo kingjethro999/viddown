@@ -157,12 +157,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-filesize", default=None, help="skip direct downloads smaller than this (e.g. 100K)")
     p.add_argument("--config", default=None, help="config file path (default: XDG config)")
     p.add_argument("--ignore-config", action="store_true", help="ignore config file")
+    p.add_argument("--doctor", action="store_true", help="diagnose environment and exit")
     return p
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         cfg = build_config({}, path=args.config) if not args.ignore_config else build_config({}, path="/nonexistent/viddown-no-config.toml")
+        if getattr(args, "doctor", False):
+            from .doctor import format_report, run_checks
+            checks = run_checks()
+            print(format_report(checks))
+            return 1 if any(c["status"] == "fail" for c in checks) else 0
         urls = gather_urls(args)
         if not urls:
             print("viddown: error: no URL given (pass a URL, --batch-file, or --urls-from-stdin)", file=sys.stderr); return 2
