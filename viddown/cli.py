@@ -11,7 +11,7 @@ from .client import HttpClient
 from .config import build_config
 from .downloader import DownloadOptions, Downloader, select_candidates
 from .errors import DownloadError, ValidationError, VidDownError
-from .ffmpeg import embed_subtitles, extract_audio
+from .ffmpeg import convert_subtitle, embed_subtitles, extract_audio
 from .headers import USER_AGENTS, load_cookies_txt, parse_headers
 from .info import format_candidates, resolve_url_media
 from .naming import sanitize_filename, unique_path
@@ -61,6 +61,11 @@ def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) 
         dest = unique_path(dest, overwrite=args.force)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
+        if getattr(args, "convert_subs", None):
+            target = dest.with_suffix("." + args.convert_subs)
+            if target != dest:
+                convert_subtitle(dest, target, args.convert_subs)
+                dest.unlink(); dest = target
         written.append(dest)
         if not args.quiet: print(f"[{cand.format_id}] Downloaded subtitles -> {dest}")
     return written
@@ -185,6 +190,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--download-archive", default=None, help="file recording completed downloads to skip")
     p.add_argument("--write-info-json", action="store_true", help="write <title>.info.json alongside")
     p.add_argument("--write-subs", action="store_true", help="download subtitle tracks found on pages")
+    p.add_argument("--convert-subs", default=None, choices=["srt", "vtt", "ass"], help="convert downloaded subtitles to this format (ffmpeg)")
     p.add_argument("--write-thumbnail", action="store_true", help="download the page thumbnail (og:image) alongside")
     p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
