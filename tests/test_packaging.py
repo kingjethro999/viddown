@@ -12,3 +12,9 @@ class TestPackaging(unittest.TestCase):
         self.assertIn("MIT", (ROOT/"LICENSE").read_text(encoding="utf-8"))
         self.assertIn("paywalls", readme)
 if __name__ == "__main__": unittest.main()
+
+class TestManifest(unittest.TestCase):
+    def test_manifest_includes_docs_examples(self):
+        text = (ROOT/"MANIFEST.in").read_text(encoding="utf-8")
+        for needle in ("docs", "examples", "LICENSE"):
+            self.assertIn(needle, text)
