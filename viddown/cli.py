@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--doctor", action="store_true", help="diagnose environment and exit")
     p.add_argument("--completion", choices=["bash", "zsh", "powershell"], default=None, help="print shell completion script and exit")
     p.add_argument("--rate-limit", default=None, help="max download speed, e.g. 500K or 2M (bytes/sec)")
-    p.add_argument("--print", dest="print_templates", action="append", default=[], metavar="TEMPLATE", help="print template fields (repeatable), e.g. '%(title)s'")
+    p.add_argument("--print", dest="print_templates", action="append", default=[], metavar="TEMPLATE", help="print template fields (repeatable), e.g. '%%(title)s'")
     return p
 
 def main(argv=None) -> int:
