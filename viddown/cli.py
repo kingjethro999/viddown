@@ -104,7 +104,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
             progress = Progress(enabled=not args.quiet and not getattr(args, "no_progress", False))
             opts = DownloadOptions(output_dir=output_dir, output_template=args.output,
                 overwrite=args.force, resume=not args.no_resume, restrict_filenames=args.restrict_filenames,
-                threads=args.threads, archive=archive, progress=progress.update, quiet=args.quiet,
+                threads=args.threads, archive=archive, progress=progress.update, quiet=args.quiet, chunk_size=getattr(args, 'buffer_size', None) or 65536,
                 max_filesize=getattr(args, "max_filesize", None), min_filesize=getattr(args, "min_filesize", None), rate_limit=getattr(args, "rate_limit", None))
             result = downloader.download(cand, info, opts, index=idx)
             progress.finish()
@@ -177,6 +177,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
     p.add_argument("--embed-subs", action="store_true", help="embed downloaded subtitles into the video with ffmpeg (implies --write-subs)")
     p.add_argument("--exec", dest="exec_cmd", default=None, metavar="CMD", help="run CMD after each download; {} is replaced by the file path")
+    p.add_argument("--buffer-size", default=None, help="download chunk size, e.g. 8K or 1M")
+    p.add_argument("--retry-sleep", type=float, default=None, help="seconds between retries (exp. backoff from this base)")
+    p.add_argument("--no-check-certificate", action="store_true", help="do not verify TLS certificates (insecure; only for your own testing)")
     p.add_argument("--sleep-interval", type=float, default=0.0, help="seconds to sleep between downloads")
     p.add_argument("--match-title", default=None, help="only download if title matches this regex")
     p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
@@ -212,12 +215,15 @@ def main(argv=None) -> int:
         ua = resolve_user_agent(args.user_agent or cfg.user_agent)
         client = HttpClient(user_agent=ua, headers=headers, cookies=cookies,
                             proxy=args.proxy or cfg.proxy, timeout=args.timeout or cfg.timeout,
-                            retries=args.retries if args.retries is not None else cfg.retries)
+                            retries=args.retries if args.retries is not None else cfg.retries,
+                            retry_delay=args.retry_sleep if getattr(args, "retry_sleep", None) is not None else 0.5,
+                            insecure=bool(getattr(args, "no_check_certificate", False)))
         if getattr(args, "match_title", None): re.compile(args.match_title)
         if getattr(args, "reject_title", None): re.compile(args.reject_title)
         if getattr(args, "max_filesize", None): args.max_filesize = parse_size(args.max_filesize)
         if getattr(args, "min_filesize", None): args.min_filesize = parse_size(args.min_filesize)
         if getattr(args, "rate_limit", None): args.rate_limit = parse_size(args.rate_limit)
+        if getattr(args, "buffer_size", None): args.buffer_size = parse_size(args.buffer_size)
         downloader = Downloader(client)
         code = 0
         for url in urls:
