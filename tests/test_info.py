@@ -23,3 +23,13 @@ class TestInfo(unittest.TestCase):
         with StubServer() as s:
             with self.assertRaises(Exception): resolve_url_media(s.url("/missing"), self.client)
 if __name__ == "__main__": unittest.main()
+
+
+class TestInfoRedirectAttachment(unittest.TestCase):
+    def test_redirect_and_content_disposition(self):
+        client = HttpClient(retries=0, retry_delay=0)
+        with StubServer() as s:
+            info = resolve_url_media(s.url("/redirect"), client)
+            self.assertTrue(info.candidates[0].url.endswith("/vid.mp4"))
+            info = resolve_url_media(s.url("/attachment"), client)
+            self.assertEqual(info.candidates[0].title, "report file.mp4")
