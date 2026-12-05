@@ -86,3 +86,8 @@ class TestCliFlows(CliCase):
             code, _, err = self.run_cli("--no-progress", s.url("/vid.mp4"))
             self.assertEqual(code, 0, err); self.assertTrue(list(self.dir.glob("*.mp4")))
 if __name__ == "__main__": unittest.main()
+
+class TestDoctorFlag(CliCase):
+    def test_doctor(self):
+        code, out, _ = self.run_cli("--doctor")
+        self.assertEqual(code, 0); self.assertIn("python", out); self.assertIn("ffmpeg", out)
