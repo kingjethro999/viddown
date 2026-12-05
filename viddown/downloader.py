@@ -79,3 +79,41 @@ class Downloader:
         if opts.archive is not None:
             opts.archive.record(candidate.url, candidate.format_id)
         return DownloadResult(candidate.url, dest, "downloaded", written, "", candidate.format_id)
+
+    def _download_direct(self, url: str, dest: Path, headers: dict, opts: DownloadOptions) -> int:
+        part = dest.with_name(dest.name + ".part")
+        resume_from = part.stat().st_size if (opts.resume and part.is_file()) else 0
+        mode = "ab" if resume_from else "wb"
+        total = None; downloaded = resume_from
+        with self.client.stream(url, headers, range_start=resume_from) as resp:
+            status = getattr(resp, "status", 200)
+            hdrs = {k.lower(): v for k, v in resp.headers.items()}
+            if resume_from and status == 206 and "content-range" in hdrs:
+                start, _end, tot = parse_content_range(hdrs["content-range"])
+                if start != resume_from:
+                    raise DownloadError(f"server resumed at byte {start}, expected {resume_from}; delete {part} and retry")
+                total = tot
+            elif status == 200:
+                resume_from = 0; mode = "wb"; downloaded = 0
+                total = int(hdrs["content-length"]) if hdrs.get("content-length", "").isdigit() else None
+            with part.open(mode) as fh:
+                while True:
+                    chunk = resp.read(CHUNK)
+                    if not chunk: break
+                    fh.write(chunk); downloaded += len(chunk)
+                    self._progress(opts, downloaded, total)
+        final_size = part.stat().st_size
+        if total is not None and final_size != total:
+            raise DownloadError(f"incomplete download of {url}: got {final_size} of {total} bytes (.part kept for resume)")
+        os.replace(part, dest)
+        return final_size
+
+    def _fetch_segment(self, url: str, headers: dict, byte_range: tuple[int, int] | None) -> bytes:
+        if not byte_range:
+            data, _ = self.client.fetch_bytes(url, headers); return data
+        start, length = byte_range
+        with self.client.stream(url, headers, range_start=start) as resp:
+            if getattr(resp, "status", 200) == 206:
+                return resp.read(length)
+            data = resp.read()
+            return data[start:start+length]
