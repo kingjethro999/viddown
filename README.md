@@ -44,3 +44,27 @@ viddown --all https://example.com/page     # every format (careful: big)
 viddown -o '%(title)s.%(ext)s' -P ~/Videos https://example.com/page
 viddown --write-subs --write-info-json https://example.com/page
 ```
+
+## What it handles
+
+| Input | How |
+|---|---|
+| Direct file URL (`.mp4/.webm/.mp3/…`) | Streamed download with resume (`.part` + Range), retries |
+| HLS master/media playlist (`.m3u8`) | Variant pick (`best/worst/<id>`), threaded segment download, byte-ranges, fMP4 init segments |
+| DASH manifest (`.mpd`) | Representation pick, SegmentTemplate + SegmentList, init segment |
+| HTML page | `og:video`/Twitter meta, `<video>/<audio>/<source>/<track>`, media links, bare media URLs in scripts |
+| Encrypted HLS/DASH, login/paywall pages | Clear error — never circumvented |
+
+## Useful flags
+
+` -F/--list-formats` · `-j/--dump-json` · `-s/--simulate` · `-f/--format` ·
+`-o/--output` (template) · `-P/--output-dir` · `--force` · `--no-resume` ·
+`--batch-file` · `--urls-from-stdin` · `--download-archive FILE` ·
+`--write-info-json` · `--write-subs` ·
+`--extract-audio [--audio-format mp3] [--keep-video]` ·
+`--match-title/--reject-title` · `--max-filesize/--min-filesize` ·
+`--user-agent/--referer/--add-header/--cookies/--proxy/--timeout/--retries` ·
+`--config/--ignore-config` · `--sleep-interval` · `--threads`
+
+Full table: `viddown --help`, examples: `docs/usage.md`.
+Config file: `~/.config/viddown/config.toml` (`VIDDOWN_HOME` overrides dir).
