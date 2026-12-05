@@ -167,3 +167,12 @@ class TestConvertSubs(CliCase):
                 self.assertEqual(code, 0, err)
             self.assertEqual(len(list(self.dir.glob("*.srt"))), 1)
             self.assertEqual(list(self.dir.glob("*.vtt")), [])
+
+class TestListSubs(CliCase):
+    def test_list_and_filter_subs(self):
+        with StubServer() as s:
+            code, out, err = self.run_cli("--list-subs", s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertIn("en", out); self.assertIn(".vtt", out)
+            idx = self.local_index(s)
+            code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-subs", "--sub-langs", "fr", s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertEqual(list(self.dir.glob("*.vtt")), [])  # en filtered out
