@@ -101,3 +101,75 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         return 0
     except VidDownError as exc:
         print(f"ERROR: {exc}", file=sys.stderr); return 1
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="viddown", description="Download publicly accessible direct/HLS/DASH media from a URL (yt-dlp-style). No DRM/paywall bypass.")
+    p.add_argument("--version", action="version", version=f"viddown {__version__}")
+    p.add_argument("urls", nargs="*", help="http(s) URL(s) to download")
+    p.add_argument("-F", "--list-formats", action="store_true", help="list available formats and exit")
+    p.add_argument("-j", "--dump-json", action="store_true", help="print media info as JSON and exit")
+    p.add_argument("-s", "--simulate", action="store_true", help="print formats without downloading")
+    p.add_argument("-f", "--format", default="best", help="best|worst|bestaudio|worstaudio|all|<index>|<format-id> (default: best)")
+    p.add_argument("--all", action="store_true", help="download every format (same as -f all)")
+    p.add_argument("-o", "--output", default=None, help="output template, e.g. '%(title)s.%(ext)s' (fields: title,id,ext,index,kind,width,height)")
+    p.add_argument("-P", "--output-dir", "--paths", dest="output_dir", default=None, help="output directory")
+    p.add_argument("--restrict-filenames", action="store_true", help="ASCII-only filenames")
+    p.add_argument("--force", action="store_true", help="overwrite existing files")
+    p.add_argument("--no-resume", action="store_true", help="do not resume .part downloads")
+    p.add_argument("--no-progress", action="store_true", help="hide progress bar")
+    p.add_argument("-q", "--quiet", action="store_true", help="quiet (errors still shown)")
+    p.add_argument("--batch-file", default=None, help="file with one URL per line (# comments allowed)")
+    p.add_argument("--urls-from-stdin", action="store_true", help="read URLs from stdin")
+    p.add_argument("--user-agent", default=None, help="preset (browser|chrome-windows|firefox|safari) or full UA string")
+    p.add_argument("--referer", default=None, help="custom Referer header")
+    p.add_argument("--add-header", action="append", default=[], help="'Name: value' (repeatable)")
+    p.add_argument("--cookies", default=None, help="cookies.txt exported from YOUR browser")
+    p.add_argument("--proxy", default=None, help="http(s) proxy URL")
+    p.add_argument("--timeout", type=float, default=None, help="socket timeout seconds")
+    p.add_argument("--retries", type=int, default=None, help="connection retries")
+    p.add_argument("--threads", type=int, default=4, help="segment download threads for HLS (default 4)")
+    p.add_argument("--download-archive", default=None, help="file recording completed downloads to skip")
+    p.add_argument("--write-info-json", action="store_true", help="write <title>.info.json alongside")
+    p.add_argument("--write-subs", action="store_true", help="download subtitle tracks found on pages")
+    p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
+    p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
+    p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
+    p.add_argument("--sleep-interval", type=float, default=0.0, help="seconds to sleep between downloads")
+    p.add_argument("--match-title", default=None, help="only download if title matches this regex")
+    p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
+    p.add_argument("--max-filesize", default=None, help="abort direct downloads larger than this (e.g. 10M)")
+    p.add_argument("--min-filesize", default=None, help="skip direct downloads smaller than this (e.g. 100K)")
+    p.add_argument("--config", default=None, help="config file path (default: XDG config)")
+    p.add_argument("--ignore-config", action="store_true", help="ignore config file")
+    return p
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        cfg = build_config({}, path=args.config) if not args.ignore_config else build_config({}, path="/nonexistent/viddown-no-config.toml")
+        urls = gather_urls(args)
+        if not urls:
+            print("viddown: error: no URL given (pass a URL, --batch-file, or --urls-from-stdin)", file=sys.stderr); return 2
+        headers = parse_headers(args.add_header)
+        if args.referer: headers["Referer"] = args.referer
+        cookies = load_cookies_txt(args.cookies or cfg.cookies) if (args.cookies or cfg.cookies) else []
+        ua = resolve_user_agent(args.user_agent or cfg.user_agent)
+        client = HttpClient(user_agent=ua, headers=headers, cookies=cookies,
+                            proxy=args.proxy or cfg.proxy, timeout=args.timeout or cfg.timeout,
+                            retries=args.retries if args.retries is not None else cfg.retries)
+        if getattr(args, "match_title", None): re.compile(args.match_title)
+        if getattr(args, "reject_title", None): re.compile(args.reject_title)
+        if getattr(args, "max_filesize", None): args.max_filesize = parse_size(args.max_filesize)
+        if getattr(args, "min_filesize", None): args.min_filesize = parse_size(args.min_filesize)
+        downloader = Downloader(client)
+        code = 0
+        for url in urls:
+            code = process_url(url, client, downloader, args, cfg) or code
+        return code
+    except VidDownError as exc:
+        print(f"viddown: error: {exc}", file=sys.stderr); return 2
+    except BrokenPipeError:
+        return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
