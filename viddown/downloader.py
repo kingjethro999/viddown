@@ -37,6 +37,10 @@ def select_candidates(info: MediaInfo, choice: str = "best") -> list[MediaCandid
         raise ExtractionError(f"format index {idx} out of range (1..{len(media)})")
     for c in media:
         if (c.format_id or "") == choice: return [c]
+    if choice in ("bestaudio", "worstaudio"):
+        audios = [c for c in media if c.kind == "audio"]
+        if not audios: raise ExtractionError("no audio candidates available for bestaudio/worstaudio")
+        return [(max if choice == "bestaudio" else min)(audios, key=lambda c: c.tbr or 0)]
     if choice in ("best", "worst"):
         videos = [c for c in media if c.kind == "video"] or media
         key = lambda c: ((c.width or 0)*(c.height or 0), c.tbr or 0)
