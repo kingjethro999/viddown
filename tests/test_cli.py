@@ -81,7 +81,7 @@ class TestCliFlows(CliCase):
         self.assertEqual(self.run_cli("file:///etc/passwd")[0], 2)
     def test_config_output_dir(self):
         home = self.dir/"home"; home.mkdir(exist_ok=True)
-        (home/"config.toml").write_text(f'output_dir = "{self.dir}"\n', encoding="utf-8")
+        (home/"config.toml").write_text(f'output_dir = "{self.dir.as_posix()}"\n', encoding="utf-8")
         with StubServer() as s:
             code, _, err = self.run_cli("--no-progress", s.url("/vid.mp4"))
             self.assertEqual(code, 0, err); self.assertTrue(list(self.dir.glob("*.mp4")))

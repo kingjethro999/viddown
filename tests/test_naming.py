@@ -22,6 +22,7 @@ class TestNaming(unittest.TestCase):
             self.assertEqual(unique_path(p, overwrite=True), p)
     def test_confinement(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(str(ensure_within_dir("a.mp4", d)).startswith(d))
-            with self.assertRaises(Exception): ensure_within_dir("../escape.mp4", d)
+            base = Path(d).resolve()  # macOS /var->/private/var, Windows 8.3 short names
+            self.assertEqual(ensure_within_dir("a.mp4", base).parent, base)
+            with self.assertRaises(Exception): ensure_within_dir("../escape.mp4", base)
 if __name__ == "__main__": unittest.main()
