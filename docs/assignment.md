@@ -54,3 +54,25 @@ to a `.part` file, then atomically rename. The download-archive records
 finished URLs+format ids so batch re-runs skip completed work.
 **Finish:** optional ffmpeg steps — audio extraction (quality 0–10),
 subtitle conversion/embedding — and `--exec` post-download hooks.
+
+## 5. Testing, limitations & conclusion
+**Testing:** the suite runs against a localhost stub server (no internet):
+range-resume byte equality, HLS media/master/byte-range assembly, DASH
+template/list/timeline manifests, HTML extraction priority, cookie/referer
+gates, 503 retry recovery, archive skipping, template confinement, and
+every CLI flag family. CI repeats this on Linux/Windows/macOS ×
+Python 3.10/3.13; CodeQL scans the Python. Real bugs found this way
+included a referer-precedence flaw and an MPD SegmentList init lookup.
+
+**Limitations:** JS-only players and bespoke site apps need per-site
+extractors (out of scope, by design); separate HLS audio renditions are
+parsed but not muxed; very large HTML pages are capped at 5 MiB for
+extraction; encrypted streams are refused.
+
+**Conclusion / future work:** VidDown demonstrates the full modern
+streaming stack — playlist parsing, adaptive selection, resumable
+transfer, and post-processing — in auditable stdlib Python. Natural
+extensions: HLS audio-rendition muxing via ffmpeg, chapter/metadata
+embedding, and a site-extractor plugin API. Ethics note: it is a tool
+for content you have rights to; the code refuses DRM/paywall circumvention
+by construction, not just by documentation.
