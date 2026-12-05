@@ -69,3 +69,11 @@ class TestRateLimit(unittest.TestCase):
             info = resolve_url_media(s.url("/vid.mp4"), client)
             r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, rate_limit=10**9))
             self.assertEqual(Path(r.path).read_bytes(), VIDEO_BYTES)
+
+class TestByteRangeHLS(unittest.TestCase):
+    def test_single_file_byte_ranges(self):
+        client = HttpClient(retries=0, retry_delay=0); dl = Downloader(client)
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/byterange.m3u8"), client)
+            r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, threads=1))
+            self.assertEqual(Path(r.path).read_bytes(), b"SINGLEFILE")
