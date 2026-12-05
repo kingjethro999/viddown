@@ -158,12 +158,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default=None, help="config file path (default: XDG config)")
     p.add_argument("--ignore-config", action="store_true", help="ignore config file")
     p.add_argument("--doctor", action="store_true", help="diagnose environment and exit")
+    p.add_argument("--completion", choices=["bash", "zsh", "powershell"], default=None, help="print shell completion script and exit")
     return p
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         cfg = build_config({}, path=args.config) if not args.ignore_config else build_config({}, path="/nonexistent/viddown-no-config.toml")
+        if getattr(args, "completion", None):
+            from .completion import completion_for
+            print(completion_for(args.completion), end="")
+            return 0
         if getattr(args, "doctor", False):
             from .doctor import format_report, run_checks
             checks = run_checks()
