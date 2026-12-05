@@ -129,3 +129,20 @@ class TestExecFlag(CliCase):
             self.assertTrue(mock_run.called)
             called = mock_run.call_args[0][0]
             self.assertTrue(any(str(self.dir) in part for part in called) or called[:1] == ["echo"])
+
+class TestCookiesAndReferer(CliCase):
+    def test_cookies_file_unlocks_own_account_content(self):
+        import time as _time
+        with StubServer() as s:
+            denied = self.run_cli("--no-progress", "-P", str(self.dir), s.url("/needs-cookie"))
+            self.assertEqual(denied[0], 1)
+            cookies = self.dir/"cookies.txt"
+            cookies.write_text(f"127.0.0.1\tFALSE\t/\tFALSE\t{int(_time.time())+3600}\tsession\tabc123\n", encoding="utf-8")
+            code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "--cookies", str(cookies), "--force", s.url("/needs-cookie"))
+            self.assertEqual(code, 0, err)
+    def test_referer_and_add_header(self):
+        with StubServer() as s:
+            code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "--referer", "https://example.com/start", s.url("/echo-referer"))
+            self.assertEqual(code, 0, err)
+            code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "--add-header", "Referer: https://example.com/start", "--force", s.url("/echo-referer"))
+            self.assertEqual(code, 0, err)
