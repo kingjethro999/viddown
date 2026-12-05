@@ -106,3 +106,15 @@ class TestPrintAndRateLimitFlags(CliCase):
         with StubServer() as s:
             code, _, err = self.run_cli("--rate-limit", "5M", "--no-progress", "-P", str(self.dir), s.url("/vid.mp4"))
             self.assertEqual(code, 0, err)
+
+class TestEmbedSubs(CliCase):
+    def test_embed_subs_with_fake_ffmpeg(self):
+        def fake(video, sub, dest):
+            Path(dest).write_bytes(b"OBJECT"); return Path(dest)
+        with StubServer() as s:
+            idx = self.local_index(s)
+            with patch("viddown.cli.embed_subtitles", side_effect=fake) as mock_embed:
+                code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-subs", "--embed-subs", s.url("/page.html"))
+                self.assertEqual(code, 0, err)
+            self.assertTrue(mock_embed.called)
+            self.assertTrue(any("[subbed].mp4" in f.name for f in self.dir.glob("*.mp4")))
