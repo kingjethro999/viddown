@@ -99,6 +99,13 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                 continue
             if not args.quiet: print(f"[{cand.format_id}] Downloaded -> {result.path} ({result.bytes_downloaded} bytes)")
             # EXTRA-AFTER-DOWNLOAD
+            if getattr(args, "extract_audio", False) and result.path is not None:
+                audio_dest = result.path.with_suffix("." + args.audio_format.lower().lstrip("."))
+                extract_audio(result.path, audio_dest, args.audio_format)
+                if not args.quiet: print(f"[{cand.format_id}] Extracted audio -> {audio_dest}")
+                if not args.keep_video:
+                    try: result.path.unlink()
+                    except OSError: pass
             if getattr(args, "sleep_interval", 0):
                 time.sleep(float(args.sleep_interval))
         if getattr(args, "write_subs", False):
