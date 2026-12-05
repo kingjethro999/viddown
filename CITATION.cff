@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use VidDown in academic work, please cite it as below."
+title: "VidDown"
+abstract: >-
+  Download publicly accessible direct, HLS and DASH media from a URL with a
+  dependency-free Python CLI. Educational project; no DRM/paywall bypass.
+url: "https://github.com/kingjethro999/viddown"
+repository-code: "https://github.com/kingjethro999/viddown"
+authors:
+  - family-names: "Jethro"
+    given-names: "King"
+version: "0.15.4"
+date-released: "2026-12-06"
+license: "MIT"
+keywords:
+  - downloader
+  - hls
+  - dash
+  - cli
+  - python
