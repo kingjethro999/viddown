@@ -1,0 +1,4 @@
+# One URL per line; blank lines and # comments are ignored.
+# Replace with URLs you have the right to download.
+https://example.com/video.mp4
+https://example.com/watch-page
