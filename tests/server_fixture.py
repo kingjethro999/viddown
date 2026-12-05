@@ -7,6 +7,7 @@ VIDEO_BYTES = b"FAKEVIDEODATA" * 100
 PAGE_HTML = b"""<!doctype html><html><head><title>Stub Page</title>
 <meta property="og:title" content="Stub Video">
 <meta property="og:video" content="https://example.com/vid.mp4">
+<meta property="og:image" content="poster.jpg">
 </head><body>
 <video poster="poster.jpg"><source src="vid.mp4" type="video/mp4"></video>
 <audio src="song.mp3"></audio>
@@ -60,6 +61,23 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/redirect": 
             self.send_response(302); self.send_header("Location", "/vid.mp4"); self.end_headers(); return
         if path == "/forbidden": return self._send(403, b"no", "text/plain")
+        if path == "/needs-cookie":
+            if "session=abc123" in self.headers.get("Cookie", ""):
+                return self._send(200, b"COOKIEVID"*20, "video/mp4")
+            return self._send(403, b"login required", "text/plain")
+        if path == "/echo-referer":
+            if self.headers.get("Referer") == "https://example.com/start":
+                return self._send(200, b"REFEREROK"*20, "video/mp4")
+            return self._send(403, b"bad referer", "text/plain")
+        if path == "/attachment":
+            return self._send(200, b"ATTACHBYTES"*20, "video/mp4", {"Content-Disposition": 'attachment; filename="report file.mp4"'})
+        if path == "/single.ts":
+            return self._send(200, b"SINGLEFILEDATA" * 10, "video/mp2t")
+        if path == "/byterange.m3u8":
+            body = b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-BYTERANGE:6@0\n#EXTINF:4.0,\nsingle.ts\n#EXT-X-BYTERANGE:4@6\n#EXTINF:4.0,\nsingle.ts\n#EXT-X-ENDLIST\n"
+            return self._send(200, body, "application/vnd.apple.mpegurl")
+        if path == "/poster.jpg":
+            return self._send(200, b"FAKEJPEG"*20, "image/jpeg")
         if path == "/flaky":
             self.server.flaky_count = getattr(self.server, "flaky_count", 0) + 1
             if self.server.flaky_count < 3: return self._send(503, b"busy", "text/plain")
