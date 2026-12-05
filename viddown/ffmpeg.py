@@ -25,3 +25,17 @@ def extract_audio(src, dest, audio_format: str = "mp3", ffmpeg: str | None = Non
         tail = (proc.stderr or "").strip().splitlines()[-5:]
         raise DownloadError(f"ffmpeg audio extraction failed:\n" + "\n".join(tail))
     return dest
+
+
+def embed_subtitles(video_src, subtitle_src, dest, ffmpeg: str | None = None) -> Path:
+    """Mux a subtitle file into an MP4 (mov_text); source files are kept."""
+    exe = ffmpeg or find_ffmpeg()
+    if not exe: raise UnsupportedError("--embed-subs needs ffmpeg on PATH (install ffmpeg)")
+    dest = Path(dest)
+    cmd = [exe, "-y", "-i", str(video_src), "-i", str(subtitle_src),
+           "-map", "0", "-map", "1", "-c", "copy", "-c:s", "mov_text", str(dest)]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        tail = (proc.stderr or "").strip().splitlines()[-5:]
+        raise DownloadError("ffmpeg subtitle embedding failed:\n" + "\n".join(tail))
+    return dest
