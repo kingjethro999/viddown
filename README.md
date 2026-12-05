@@ -107,3 +107,12 @@ See `docs/limitations-and-ethics.md`.
 **Where does my data live?**
 Config in `~/.config/viddown/`, downloads wherever `-P` says (default:
 current directory). The download archive is wherever you point it.
+
+## Troubleshooting
+- **"no downloadable media found"** — JS player or login-gated page; try
+  `--cookies` (your own export) / `--user-agent`, accept refusal if it persists.
+- **403 errors** — the site refused the request; the error message lists
+  the legitimate options. VidDown won't bypass it.
+- **Resume seems ignored** — the server replied 200 to Range; VidDown
+  restarts cleanly and only finalises `.part` files at the verified size.
+- **Run `viddown --doctor`** for Python/FFmpeg/config diagnostics.
