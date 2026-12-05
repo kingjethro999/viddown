@@ -27,3 +27,25 @@ viddown --break-on-existing --download-archive archive.txt URL
 ```
 Interrupted downloads keep a `.part` file; re-running resumes via HTTP
 Range (disable with `--no-resume`).
+
+## HLS & DASH specifics
+```sh
+viddown -F https://example.com/master.m3u8   # variants become formats hls-1..N
+viddown -f hls-2 https://example.com/master.m3u8
+viddown -F https://example.com/manifest.mpd  # dash-<representationId> formats
+```
+Segments download in parallel (`--threads`, default 4) and are written in
+playlist order. Byte-range and fMP4-init-segment streams are supported.
+Encrypted streams (EXT-X-KEY / ContentProtection) are refused clearly.
+
+## Sites that need headers/cookies (your own access only)
+```sh
+viddown --user-agent firefox URL
+viddown --referer 'https://example.com/start' URL
+viddown --add-header 'X-Custom: value' URL
+viddown --cookies ~/cookies.txt URL     # exported from YOUR browser
+viddown --proxy http://127.0.0.1:7890 URL
+viddown --retries 10 --timeout 30 URL
+```
+A 403 here means the site refused access; try the honest knobs above and
+accept "no" if it persists. Never use leaked/shared cookies.
