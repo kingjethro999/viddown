@@ -46,3 +46,13 @@ class TestDownloader(unittest.TestCase):
             again = self.dl.download(cand, info, opts)
             self.assertEqual(again.status, "skipped")
 if __name__ == "__main__": unittest.main()
+
+class TestSizeLimits(unittest.TestCase):
+    def test_max_and_min_filesize(self):
+        client = HttpClient(retries=0, retry_delay=0); dl = Downloader(client)
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/vid.mp4"), client)
+            with self.assertRaises(Exception):
+                dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, max_filesize=10))
+            with self.assertRaises(Exception):
+                dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, min_filesize=10**9))
