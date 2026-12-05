@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.coverage
+*.part
+*.ytdl
+.DS_Store
+.idea/
+.vscode/
+downloads/
