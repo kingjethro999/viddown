@@ -45,11 +45,12 @@ class DashManifest:
 def _template_value(template: str, rep: Representation, number: int) -> str:
     def repl(m):
         name, width = m.group(1), m.group(2)
-        values = {"Number": number, "Bandwidth": rep.bandwidth or 0, "RepresentationID": rep.id}
-        if name not in values: raise ExtractionError(f"unsupported MPD template variable ${name}$")
-        v = str(values[name])
-        return v.rjust(int(width), "0") if width and name == "Number" else v
-    return re.sub(r"\$(Number|Bandwidth|RepresentationID)(?:%0(\d+)d)?\$", repl, template)
+        values = {"number": number, "bandwidth": rep.bandwidth or 0, "representationid": rep.id}
+        key = name.lower()  # tolerate $BandWidth$ style casing seen in the wild
+        if key not in values: raise ExtractionError(f"unsupported MPD template variable ${name}$")
+        v = str(values[key])
+        return v.rjust(int(width), "0") if width and key == "number" else v
+    return re.sub(r"\$(Number|Bandwidth|RepresentationID)(?:%0(\d+)d)?\$", repl, template, flags=re.I)
 
 def _segment_urls(rep_el, adapt_el, period_el, mpd_el, base_url, rep: Representation) -> None:
     # SegmentTemplate (on Representation, AdaptationSet, or Period)
