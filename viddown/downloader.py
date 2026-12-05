@@ -42,7 +42,10 @@ def select_candidates(info: MediaInfo, choice: str = "best") -> list[MediaCandid
     if choice in ("bestaudio", "worstaudio"):
         audios = [c for c in media if c.kind == "audio"]
         if not audios: raise ExtractionError("no audio candidates available for bestaudio/worstaudio")
-        return [(max if choice == "bestaudio" else min)(audios, key=lambda c: c.tbr or 0)]
+        pref = {"mp3": 0, "m4a": 1, "aac": 2, "opus": 3, "ogg": 4, "flac": 5, "wav": 6, "webm": 7}
+        def score(c):
+            return (-pref.get((c.ext or "").lower(), 9), c.tbr or 0) if choice == "bestaudio" else (pref.get((c.ext or "").lower(), 9), c.tbr or 0)
+        return [(max if choice == "bestaudio" else min)(audios, key=score)]
     if choice in ("best", "worst"):
         videos = [c for c in media if c.kind == "video"] or media
         key = lambda c: ((c.width or 0)*(c.height or 0), c.tbr or 0)
