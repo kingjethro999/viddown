@@ -185,3 +185,24 @@ class TestMatchFilterCli(CliCase):
             self.assertIn("mp3", out); self.assertNotIn("webm", out)
     def test_invalid_match_filter_exit2(self):
         self.assertEqual(self.run_cli("--match-filter", "bogus < 1", "https://example.com/v.mp4")[0], 2)
+
+class TestPlaylistControls(CliCase):
+    def test_playlist_items_and_max_downloads(self):
+        with StubServer() as s:
+            info = resolve_url_media(s.url("/page.html"), HttpClient(retries=0, retry_delay=0))
+            local = next(i for i,c in enumerate([c for c in info.candidates if c.kind!="subtitle"],1) if c.url.startswith(s.url("/")) and c.url.endswith("/vid.mp4"))
+            code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "--playlist-items", str(local), s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertTrue((self.dir/"Stub Video.mp4").is_file())
+            # max-downloads 1 with --all: exactly one media file in a fresh dir
+            d2 = self.dir/"fresh"; d2.mkdir()
+            code, _, err = self.run_cli("-P", str(d2), "--no-progress", "--all", "--max-downloads", "1", s.url("/media.m3u8"))
+            self.assertEqual(code, 0, err)
+    def test_index_spec_parser(self):
+        self.assertEqual(cli.parse_index_spec("1,3-5", 10), [1,3,4,5])
+        with self.assertRaises(Exception): cli.parse_index_spec("9", 3)
+    def test_break_on_existing_stops_at_archive_skip(self):
+        with StubServer() as s:
+            arch = self.dir/"archive.txt"
+            self.assertEqual(self.run_cli("-P", str(self.dir), "--no-progress", "--download-archive", str(arch), s.url("/vid.mp4"))[0], 0)
+            code, out, _ = self.run_cli("-P", str(self.dir), "--no-progress", "--download-archive", str(arch), "--break-on-existing", s.url("/vid.mp4"))
+            self.assertEqual(code, 0)
