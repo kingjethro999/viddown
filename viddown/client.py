@@ -1,6 +1,6 @@
 """HTTP client: headers/cookies/proxy, retries, range-aware streaming."""
 from __future__ import annotations
-import time, urllib.error, urllib.request
+import ssl, time, urllib.error, urllib.request
 from contextlib import contextmanager
 from .errors import DownloadError, ValidationError
 from .headers import DEFAULT_USER_AGENT, Cookie, cookie_header
@@ -11,12 +11,15 @@ RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
 class HttpClient:
     def __init__(self, user_agent: str | None = None, headers: dict | None = None,
                  cookies: list[Cookie] | None = None, proxy: str | None = None,
-                 timeout: float = 15.0, retries: int = 3, retry_delay: float = 0.5):
+                 timeout: float = 15.0, retries: int = 3, retry_delay: float = 0.5, insecure: bool = False):
         self.user_agent = user_agent or DEFAULT_USER_AGENT
         self.headers = dict(headers or {})
         self.cookies = list(cookies or [])
         self.timeout = float(timeout); self.retries = max(0, int(retries)); self.retry_delay = float(retry_delay)
+        self.insecure = bool(insecure)
         handlers = []
+        if self.insecure:
+            handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
         if proxy: handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
         self._opener = urllib.request.build_opener(*handlers) if handlers else urllib.request.build_opener()
 

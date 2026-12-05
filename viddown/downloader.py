@@ -24,6 +24,7 @@ class DownloadOptions:
     max_filesize: int | None = None
     min_filesize: int | None = None
     rate_limit: int | None = None  # bytes/sec for direct downloads
+    chunk_size: int = CHUNK
     archive: object | None = None
     progress: object | None = None  # callable(downloaded:int,total:int|None)->None
     quiet: bool = False
@@ -114,7 +115,7 @@ class Downloader:
             session_start = time.monotonic(); session_bytes = 0
             with part.open(mode) as fh:
                 while True:
-                    chunk = resp.read(CHUNK)
+                    chunk = resp.read(opts.chunk_size or CHUNK)
                     if not chunk: break
                     fh.write(chunk); downloaded += len(chunk); session_bytes += len(chunk)
                     self._progress(opts, downloaded, total)
