@@ -80,7 +80,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                       "width": (info.candidates[0].width if info.candidates else "") or "",
                       "height": (info.candidates[0].height if info.candidates else "") or ""}
             from .naming import expand_template as _expand
-            print(_expand(tmpl, fields))
+            print(_expand(tmpl, fields, sanitize=False))
         if args.dump_json:
             print(json.dumps(info.to_dict(), indent=2)); return 0
         if getattr(args, "write_info_json", False):
