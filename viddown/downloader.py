@@ -117,3 +117,51 @@ class Downloader:
                 return resp.read(length)
             data = resp.read()
             return data[start:start+length]
+
+    def _download_hls(self, url: str, dest: Path, headers: dict, opts: DownloadOptions) -> int:
+        text, _ = self.client.fetch_text(url, headers)
+        pl = parse_playlist(text, url); hls_supported(pl)
+        if pl.is_master:
+            if not pl.variants: raise ExtractionError("HLS master playlist has no variants")
+            best = max(pl.variants, key=lambda v: v.bandwidth or 0)
+            return self._download_hls(best.uri, dest, headers, opts)
+        if not pl.segments: raise ExtractionError("HLS media playlist has no segments")
+        jobs = []  # (url, byte_range) in order; init segment first when present
+        if pl.init_segment: jobs.append((pl.init_segment, None))
+        for seg in pl.segments:
+            if not seg.uri: raise DownloadError("HLS segment without URI (e.g. discontinuity data) is not supported")
+            jobs.append((seg.uri, seg.byte_range))
+        part = dest.with_name(dest.name + ".part")
+        def fetch(job): return self._fetch_segment(job[0], headers, job[1])
+        written = 0
+        with part.open("wb") as fh:
+            threads = max(1, int(opts.threads or 1))
+            if threads == 1:
+                blobs = (fetch(j) for j in jobs)
+                for blob in blobs:
+                    fh.write(blob); written += len(blob); self._progress(opts, written, None)
+            else:
+                with ThreadPoolExecutor(max_workers=threads) as pool:
+                    for blob in pool.map(fetch, jobs):  # map preserves order
+                        fh.write(blob); written += len(blob); self._progress(opts, written, None)
+        os.replace(part, dest)
+        return written
+
+    def _download_dash(self, candidate: MediaCandidate, dest: Path, headers: dict, opts: DownloadOptions) -> int:
+        text, _ = self.client.fetch_text(candidate.url, headers)
+        man = parse_mpd(text, candidate.url); dash_supported(man)
+        rep_id = (candidate.format_id or "").removeprefix("dash-")
+        rep = None
+        if rep_id:
+            match = [r for r in man.representations if r.id == rep_id]
+            rep = match[0] if match else None
+        if rep is None: rep = choose_representation(man.representations, "best")
+        urls = ([rep.initialization_url] if rep.initialization_url else []) + list(rep.segment_urls)
+        if not urls: raise ExtractionError("DASH representation has no segments to download")
+        part = dest.with_name(dest.name + ".part"); written = 0
+        with part.open("wb") as fh:
+            for u in urls:
+                data, _ = self.client.fetch_bytes(u, headers)
+                fh.write(data); written += len(data); self._progress(opts, written, None)
+        os.replace(part, dest)
+        return written
