@@ -155,3 +155,15 @@ class TestWriteThumbnail(CliCase):
             self.assertEqual(code, 0, err)
             thumbs = [f for f in self.dir.glob("*.jpg")]
             self.assertEqual(len(thumbs), 1); self.assertIn(b"FAKEJPEG", thumbs[0].read_bytes())
+
+class TestConvertSubs(CliCase):
+    def test_convert_subs_with_fake_ffmpeg(self):
+        def fake(src, dest, fmt):
+            Path(dest).write_text("converted", encoding="utf-8"); return Path(dest)
+        with StubServer() as s:
+            idx = self.local_index(s)
+            with patch("viddown.cli.convert_subtitle", side_effect=fake):
+                code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-subs", "--convert-subs", "srt", s.url("/page.html"))
+                self.assertEqual(code, 0, err)
+            self.assertEqual(len(list(self.dir.glob("*.srt"))), 1)
+            self.assertEqual(list(self.dir.glob("*.vtt")), [])
