@@ -125,7 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-s", "--simulate", action="store_true", help="print formats without downloading")
     p.add_argument("-f", "--format", default="best", help="best|worst|bestaudio|worstaudio|all|<index>|<format-id> (default: best)")
     p.add_argument("--all", action="store_true", help="download every format (same as -f all)")
-    p.add_argument("-o", "--output", default=None, help="output template, e.g. '%(title)s.%(ext)s' (fields: title,id,ext,index,kind,width,height)")
+    p.add_argument("-o", "--output", default=None, help="output template, e.g. '%%(title)s.%%(ext)s' (fields: title,id,ext,index,kind,width,height)")
     p.add_argument("-P", "--output-dir", "--paths", dest="output_dir", default=None, help="output directory")
     p.add_argument("--restrict-filenames", action="store_true", help="ASCII-only filenames")
     p.add_argument("--force", action="store_true", help="overwrite existing files")
