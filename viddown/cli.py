@@ -63,6 +63,13 @@ def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) 
 def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
     try:
         info = resolve_url_media(url, client)
+        _title = info.title or ""
+        if getattr(args, "match_title", None) and not re.search(args.match_title, _title):
+            if not args.quiet: print(f"Skipping (title does not match --match-title): {url}")
+            return 0
+        if getattr(args, "reject_title", None) and re.search(args.reject_title, _title):
+            if not args.quiet: print(f"Skipping (--reject-title): {url}")
+            return 0
         # EXTRA-AFTER-RESOLVE
         if args.dump_json:
             print(json.dumps(info.to_dict(), indent=2)); return 0
