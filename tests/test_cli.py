@@ -1,0 +1,88 @@
+import io, json, os, tempfile, unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+from tests.server_fixture import SEGMENTS, VIDEO_BYTES, StubServer
+from viddown import cli
+from viddown.client import HttpClient
+from viddown.info import resolve_url_media
+
+class CliCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.dir = Path(self.tmp.name)
+        self.env = patch.dict(os.environ, {"VIDDOWN_HOME": str(self.dir/"home")}); self.env.start()
+        (self.dir/"home").mkdir(exist_ok=True)
+    def tearDown(self): self.env.stop(); self.tmp.cleanup()
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err): code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+    def local_index(self, server, path_page="/page.html", suffix="/vid.mp4"):
+        info = resolve_url_media(server.url("/page.html"), HttpClient(retries=0, retry_delay=0))
+        return str(next(i for i,c in enumerate(info.candidates,1) if c.url.startswith(server.url("/")) and c.url.endswith(suffix)), )
+
+class TestCliHelpers(unittest.TestCase):
+    def test_parse_size(self):
+        self.assertEqual(cli.parse_size("512"), 512); self.assertEqual(cli.parse_size("10M"), 10*1024*1024)
+        self.assertEqual(cli.parse_size("1GiB"), 1024**3)
+        with self.assertRaises(Exception): cli.parse_size("lots")
+    def test_resolve_user_agent(self):
+        self.assertIn("Firefox/", cli.resolve_user_agent("firefox"))
+        self.assertEqual(cli.resolve_user_agent("MyBot/1.0 (test)"), "MyBot/1.0 (test)")
+        with self.assertRaises(Exception): cli.resolve_user_agent("netscape-ish")
+
+class TestCliFlows(CliCase):
+    def test_direct_download(self):
+        with StubServer() as s:
+            code, out, err = self.run_cli("-P", str(self.dir), "--no-progress", s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            files = list(self.dir.glob("*.mp4")); self.assertEqual(files[0].read_bytes(), VIDEO_BYTES)
+    def test_list_dump_simulate_no_download(self):
+        with StubServer() as s:
+            code, out, _ = self.run_cli("-F", s.url("/page.html")); self.assertEqual(code, 0); self.assertIn("mp4", out)
+            code, out, _ = self.run_cli("-j", s.url("/vid.mp4")); self.assertEqual(json.loads(out)["candidates"][0]["ext"], "mp4")
+            code, out, _ = self.run_cli("-s", "-P", str(self.dir), s.url("/vid.mp4")); self.assertEqual(code, 0)
+            self.assertEqual(list(self.dir.glob("*.mp4")), [])
+    def test_page_index_and_bestaudio(self):
+        with StubServer() as s:
+            idx = self.local_index(s)
+            code, out, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertTrue((self.dir/"Stub Video.mp4").is_file())
+            code, out, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", "bestaudio", "--force", s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertTrue((self.dir/"Stub Video.mp3").is_file())
+    def test_hls_and_dash_via_cli(self):
+        with StubServer() as s:
+            self.assertEqual(self.run_cli("-P", str(self.dir), "--no-progress", s.url("/master.m3u8"))[0], 0)
+            mp4s = list(self.dir.glob("*.mp4")); self.assertEqual(mp4s[0].read_bytes(), SEGMENTS["seg0.ts"]+SEGMENTS["seg1.ts"])
+            self.assertEqual(self.run_cli("-P", str(self.dir), "--no-progress", s.url("/manifest.mpd"))[0], 0)
+    def test_batch_file_and_title_filters(self):
+        with StubServer() as s:
+            batch = self.dir/"urls.txt"; batch.write_text(f"# comment\n{s.url('/vid.mp4')}\n\n", encoding="utf-8")
+            code, _, err = self.run_cli("--batch-file", str(batch), "-P", str(self.dir), "--no-progress")
+            self.assertEqual(code, 0, err)
+            code, out, _ = self.run_cli("--reject-title", "Stub", "-F", s.url("/page.html"))
+            self.assertEqual(code, 0); self.assertIn("Skipping", out); self.assertNotIn("FORMAT", out.upper())
+    def test_write_subs(self):
+        with StubServer() as s:
+            idx = self.local_index(s)
+            code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "-f", idx, "--write-subs", s.url("/page.html"))
+            self.assertEqual(code, 0, err)
+            subs = list(self.dir.glob("*.vtt")); self.assertEqual(len(subs), 1); self.assertIn(b"WEBVTT", subs[0].read_bytes())
+    def test_extract_audio_with_fake_ffmpeg(self):
+        def fake(src, dest, fmt):
+            Path(dest).write_bytes(b"AUDIO"); return Path(dest)
+        with StubServer() as s, patch("viddown.cli.extract_audio", side_effect=fake):
+            code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "--extract-audio", s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            self.assertTrue((self.dir/"download-1.mp3").is_file() or list(self.dir.glob("*.mp3")))
+            self.assertEqual(list(self.dir.glob("*.mp4")), [])  # source removed without --keep-video
+    def test_no_url_and_bad_scheme_exit2(self):
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertEqual(self.run_cli("file:///etc/passwd")[0], 2)
+    def test_config_output_dir(self):
+        home = self.dir/"home"; home.mkdir(exist_ok=True)
+        (home/"config.toml").write_text(f'output_dir = "{self.dir}"\n', encoding="utf-8")
+        with StubServer() as s:
+            code, _, err = self.run_cli("--no-progress", s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err); self.assertTrue(list(self.dir.glob("*.mp4")))
+if __name__ == "__main__": unittest.main()
