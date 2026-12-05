@@ -77,3 +77,11 @@ class TestByteRangeHLS(unittest.TestCase):
             info = resolve_url_media(s.url("/byterange.m3u8"), client)
             r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, threads=1))
             self.assertEqual(Path(r.path).read_bytes(), b"SINGLEFILE")
+
+class TestTemplateDirectory(unittest.TestCase):
+    def test_template_trailing_slash_is_dir(self):
+        client = HttpClient(retries=0, retry_delay=0); dl = Downloader(client)
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/vid.mp4"), client)
+            r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, output_template="sub/"))
+            self.assertEqual(Path(r.path).parent.name, "sub"); self.assertTrue(Path(r.path).is_file())
