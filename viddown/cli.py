@@ -73,6 +73,14 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
             if not args.quiet: print(f"Skipping (--reject-title): {url}")
             return 0
         # EXTRA-AFTER-RESOLVE
+        for tmpl in (getattr(args, "print_templates", None) or []):
+            fields = {"title": info.title or "", "id": (info.candidates[0].format_id if info.candidates else ""),
+                      "ext": (info.candidates[0].ext if info.candidates else "") or "", "index": 1,
+                      "kind": (info.candidates[0].kind if info.candidates else ""), "url": info.webpage_url,
+                      "width": (info.candidates[0].width if info.candidates else "") or "",
+                      "height": (info.candidates[0].height if info.candidates else "") or ""}
+            from .naming import expand_template as _expand
+            print(_expand(tmpl, fields))
         if args.dump_json:
             print(json.dumps(info.to_dict(), indent=2)); return 0
         if getattr(args, "write_info_json", False):
@@ -160,6 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--doctor", action="store_true", help="diagnose environment and exit")
     p.add_argument("--completion", choices=["bash", "zsh", "powershell"], default=None, help="print shell completion script and exit")
     p.add_argument("--rate-limit", default=None, help="max download speed, e.g. 500K or 2M (bytes/sec)")
+    p.add_argument("--print", dest="print_templates", action="append", default=[], metavar="TEMPLATE", help="print template fields (repeatable), e.g. '%(title)s'")
     return p
 
 def main(argv=None) -> int:
