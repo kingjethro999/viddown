@@ -26,3 +26,12 @@ class TestClient(unittest.TestCase):
     def test_build_request_rejects_file_scheme(self):
         with self.assertRaises(Exception): HttpClient().build_request("file:///etc/passwd")
 if __name__ == "__main__": unittest.main()
+
+class TestClientNetOptions(unittest.TestCase):
+    def test_insecure_flag_and_retry_sleep(self):
+        from unittest.mock import patch as _patch
+        c = HttpClient(retries=2, retry_delay=0.25, insecure=True)
+        self.assertTrue(c.insecure)
+        with _patch("viddown.client.time.sleep") as mock_sleep:
+            c._sleep(2)
+            mock_sleep.assert_called_once_with(0.5)
