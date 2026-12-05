@@ -93,7 +93,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
             opts = DownloadOptions(output_dir=output_dir, output_template=args.output,
                 overwrite=args.force, resume=not args.no_resume, restrict_filenames=args.restrict_filenames,
                 threads=args.threads, archive=archive, progress=progress.update, quiet=args.quiet,
-                max_filesize=getattr(args, "max_filesize", None), min_filesize=getattr(args, "min_filesize", None))
+                max_filesize=getattr(args, "max_filesize", None), min_filesize=getattr(args, "min_filesize", None), rate_limit=getattr(args, "rate_limit", None))
             result = downloader.download(cand, info, opts, index=idx)
             progress.finish()
             if result.status == "skipped":
@@ -159,6 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ignore-config", action="store_true", help="ignore config file")
     p.add_argument("--doctor", action="store_true", help="diagnose environment and exit")
     p.add_argument("--completion", choices=["bash", "zsh", "powershell"], default=None, help="print shell completion script and exit")
+    p.add_argument("--rate-limit", default=None, help="max download speed, e.g. 500K or 2M (bytes/sec)")
     return p
 
 def main(argv=None) -> int:
@@ -188,6 +189,7 @@ def main(argv=None) -> int:
         if getattr(args, "reject_title", None): re.compile(args.reject_title)
         if getattr(args, "max_filesize", None): args.max_filesize = parse_size(args.max_filesize)
         if getattr(args, "min_filesize", None): args.min_filesize = parse_size(args.min_filesize)
+        if getattr(args, "rate_limit", None): args.rate_limit = parse_size(args.rate_limit)
         downloader = Downloader(client)
         code = 0
         for url in urls:
