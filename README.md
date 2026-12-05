@@ -89,3 +89,21 @@ HLS, DASH and embedded media on public pages — in ~one dependency-free
 package you can read, hack, and learn from. If a site needs a bespoke
 extractor/JS challenge/login, VidDown will tell you plainly instead of
 pretending. Use the right tool for the site; respect its terms.
+
+## FAQ
+
+**Why did VidDown refuse a site yt-dlp can handle?**
+Most likely it needs a bespoke extractor, JavaScript execution, or login —
+or it is DRM/paywalled (refused by design). Try the honest knobs in
+`docs/usage.md` (your UA/referer/cookies), check the site's terms for your
+use case, and use yt-dlp for sites needing its extractors.
+
+**Is this legal?**
+Downloading content you own / public-domain / CC / permitted by the site
+and law: yes. Downloading others' copyrighted work to redistribute or
+monetise: no. DRM/paywall circumvention: never (and refused in code).
+See `docs/limitations-and-ethics.md`.
+
+**Where does my data live?**
+Config in `~/.config/viddown/`, downloads wherever `-P` says (default:
+current directory). The download archive is wherever you point it.
