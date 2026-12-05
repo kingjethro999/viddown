@@ -1,0 +1,48 @@
+import tempfile, unittest
+from pathlib import Path
+from tests.server_fixture import SEGMENTS, VIDEO_BYTES, StubServer
+from viddown.client import HttpClient
+from viddown.downloader import DownloadOptions, Downloader, select_candidates
+from viddown.info import resolve_url_media
+from viddown.models import MediaCandidate, MediaInfo
+class TestDownloader(unittest.TestCase):
+    def setUp(self):
+        self.client = HttpClient(retries=0, retry_delay=0); self.dl = Downloader(self.client)
+    def test_direct_download(self):
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/vid.mp4"), self.client)
+            r = self.dl.download(info.candidates[0], info, DownloadOptions(output_dir=d))
+            self.assertEqual(r.status, "downloaded"); self.assertEqual(Path(r.path).read_bytes(), VIDEO_BYTES)
+    def test_resume_from_part(self):
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            cand = MediaCandidate(s.url("/vid.mp4"), title="vid", ext="mp4")
+            info = MediaInfo(s.url("/vid.mp4"), "vid", [cand])
+            part = Path(d)/"vid.mp4.part"; part.write_bytes(VIDEO_BYTES[:100])
+            r = self.dl.download(cand, info, DownloadOptions(output_dir=d))
+            self.assertEqual(Path(r.path).read_bytes(), VIDEO_BYTES)
+    def test_hls_media_and_master_variant(self):
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/media.m3u8"), self.client)
+            r = self.dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, threads=2))
+            self.assertEqual(Path(r.path).read_bytes(), SEGMENTS["seg0.ts"]+SEGMENTS["seg1.ts"])
+            info = resolve_url_media(s.url("/master.m3u8"), self.client)
+            best = select_candidates(info, "best")[0]
+            r = self.dl.download(best, info, DownloadOptions(output_dir=d, threads=1))
+            self.assertEqual(Path(r.path).read_bytes(), SEGMENTS["seg0.ts"]+SEGMENTS["seg1.ts"])
+    def test_dash_download(self):
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/manifest.mpd"), self.client)
+            r = self.dl.download(info.candidates[0], info, DownloadOptions(output_dir=d))
+            self.assertEqual(Path(r.path).read_bytes(), b"INITDATAINITSEG1SEGMENT2")
+    def test_select_and_archive_skip(self):
+        from viddown.archive import DownloadArchive
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/page.html"), self.client)
+            self.assertEqual(len(select_candidates(info, "all")), len([c for c in info.candidates if c.kind != "subtitle"]))
+            arch = DownloadArchive(Path(d)/"a.txt")
+            opts = DownloadOptions(output_dir=d, archive=arch)
+            cand = next(c for c in info.candidates if c.url.startswith(s.url("/")) and c.url.endswith("/vid.mp4"))
+            self.dl.download(cand, info, opts)
+            again = self.dl.download(cand, info, opts)
+            self.assertEqual(again.status, "skipped")
+if __name__ == "__main__": unittest.main()
