@@ -43,3 +43,15 @@ def embed_subtitles(video_src, subtitle_src, dest, ffmpeg: str | None = None) ->
         tail = (proc.stderr or "").strip().splitlines()[-5:]
         raise DownloadError("ffmpeg subtitle embedding failed:\n" + "\n".join(tail))
     return dest
+
+
+def convert_subtitle(src, dest, subtitle_format: str, ffmpeg: str | None = None) -> Path:
+    """Convert a subtitle file with ffmpeg (vtt/srt/ass by destination ext)."""
+    exe = ffmpeg or find_ffmpeg()
+    if not exe: raise UnsupportedError("--convert-subs needs ffmpeg on PATH (install ffmpeg)")
+    dest = Path(dest)
+    proc = subprocess.run([exe, "-y", "-i", str(src), str(dest)], capture_output=True, text=True)
+    if proc.returncode != 0:
+        tail = (proc.stderr or "").strip().splitlines()[-5:]
+        raise DownloadError("ffmpeg subtitle conversion failed:\n" + "\n".join(tail))
+    return dest
