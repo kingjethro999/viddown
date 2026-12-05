@@ -58,8 +58,14 @@ def _segment_urls(rep_el, adapt_el, period_el, mpd_el, base_url, rep: Representa
     for el in (rep_el, adapt_el, period_el):
         t = _child(el, "SegmentTemplate") if el is not None else None
         if t is not None: template = t; break
-    list_el = _child(rep_el, "SegmentList") or _child(adapt_el, "SegmentList")
-    init_el = _child(rep_el, "Initialization") or _child(adapt_el, "Initialization")
+    list_el = _child(rep_el, "SegmentList")
+    if list_el is None: list_el = _child(adapt_el, "SegmentList")
+    # <Initialization> lives inside <SegmentList> (or directly under Representation)
+    init_el = _child(list_el, "Initialization") if list_el is not None else None
+    if init_el is None:
+        init_el = _child(rep_el, "Initialization")
+    if init_el is None:
+        init_el = _child(adapt_el, "Initialization")
     if init_el is not None and init_el.get("sourceURL"):
         rep.initialization_url = resolve_url(base_url, init_el.get("sourceURL"))
         for seg in _children(list_el, "SegmentURL") if list_el is not None else []:
