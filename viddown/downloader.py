@@ -66,10 +66,13 @@ class Downloader:
         title = candidate.title or info.title or f"download-{index}"
         ext = candidate_ext(candidate)
         if opts.output_template:
+            template = opts.output_template
+            if template.endswith(("/", "\\")):
+                template = template + "%(title)s.%(ext)s"
             fields = {"title": title, "id": candidate.format_id or str(index), "ext": ext,
                       "index": index, "kind": candidate.kind, "url": candidate.url,
                       "width": candidate.width or "", "height": candidate.height or ""}
-            rel = expand_template(opts.output_template, fields, restrict=opts.restrict_filenames)
+            rel = expand_template(template, fields, restrict=opts.restrict_filenames)
             dest = ensure_within_dir(rel, opts.output_dir)
         else:
             dest = ensure_within_dir(default_filename(title, candidate, index, restrict=opts.restrict_filenames), opts.output_dir)
