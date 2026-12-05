@@ -49,3 +49,28 @@ viddown --retries 10 --timeout 30 URL
 ```
 A 403 here means the site refused access; try the honest knobs above and
 accept "no" if it persists. Never use leaked/shared cookies.
+
+## Subtitles, thumbnails, audio
+```sh
+viddown --list-subs URL
+viddown --write-subs --sub-langs en,fr URL
+viddown --write-subs --convert-subs srt URL     # needs ffmpeg
+viddown --write-thumbnail URL                   # og:image → <title>.jpg
+viddown --extract-audio --audio-format opus --audio-quality 0 URL
+viddown --embed-subs --write-subs URL           # mux subs into MP4 (ffmpeg)
+```
+(--extract-audio removes the source video unless `--keep-video`.)
+
+## Batch & scripting
+```sh
+viddown --batch-file urls.txt                 # one URL/line, # comments
+cat urls.txt | viddown --urls-from-stdin
+viddown --print '%(title)s' -F URL            # template fields to stdout
+viddown --exec 'echo done: {}' URL            # {} = downloaded file path
+viddown --sleep-interval 2 URL1 URL2          # be gentle between downloads
+viddown --rate-limit 2M URL                   # cap speed (bytes/sec)
+viddown --max-filesize 500M --min-filesize 1M URL
+viddown --match-title 'live|demo' URL1 URL2   # regex on title
+viddown --doctor                              # python/ffmpeg/config check
+```
+Exit codes: 0 ok · 1 a URL failed (others may have succeeded) · 2 usage error.
