@@ -4,7 +4,7 @@ Only publicly accessible media is downloaded. VidDown never bypasses DRM,
 paywalls, or login walls; see docs/limitations-and-ethics.md.
 """
 from __future__ import annotations
-import argparse, json, re, sys, time
+import argparse, json, re, shlex, subprocess, sys, time
 from pathlib import Path
 from . import __version__
 from .client import HttpClient
@@ -113,10 +113,17 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                 continue
             if not args.quiet: print(f"[{cand.format_id}] Downloaded -> {result.path} ({result.bytes_downloaded} bytes)")
             media_results.append(result)
+            final_path = result.path
             # EXTRA-AFTER-DOWNLOAD
+            if getattr(args, "exec_cmd", None) and final_path is not None:
+                cmd = shlex.split(args.exec_cmd.replace("{}", str(final_path)))
+                proc = subprocess.run(cmd)
+                if proc.returncode != 0:
+                    print(f"WARNING: --exec command exited {proc.returncode}: {args.exec_cmd}", file=sys.stderr)
             if getattr(args, "extract_audio", False) and result.path is not None:
                 audio_dest = result.path.with_suffix("." + args.audio_format.lower().lstrip("."))
                 extract_audio(result.path, audio_dest, args.audio_format)
+                final_path = audio_dest
                 if not args.quiet: print(f"[{cand.format_id}] Extracted audio -> {audio_dest}")
                 if not args.keep_video:
                     try: result.path.unlink()
@@ -169,6 +176,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
     p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
     p.add_argument("--embed-subs", action="store_true", help="embed downloaded subtitles into the video with ffmpeg (implies --write-subs)")
+    p.add_argument("--exec", dest="exec_cmd", default=None, metavar="CMD", help="run CMD after each download; {} is replaced by the file path")
     p.add_argument("--sleep-interval", type=float, default=0.0, help="seconds to sleep between downloads")
     p.add_argument("--match-title", default=None, help="only download if title matches this regex")
     p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
