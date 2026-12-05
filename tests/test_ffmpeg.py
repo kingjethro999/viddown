@@ -16,3 +16,9 @@ class TestEmbedSubtitles(unittest.TestCase):
             from viddown.ffmpeg import embed_subtitles
             embed_subtitles("v.mp4", "s.vtt", "o.mp4", ffmpeg="/nonexistent/ffmpeg-xyz")
         self.assertIn("ffmpeg", str(cm.exception).lower())
+
+class TestAudioQuality(unittest.TestCase):
+    def test_quality_replaces_qa_and_validates(self):
+        cmd = build_audio_command("ffmpeg", "i.mp4", "o.mp3", "mp3", quality=0)
+        self.assertEqual(cmd[cmd.index("-q:a")+1], "0")
+        with self.assertRaises(Exception): build_audio_command("ffmpeg", "i", "o", "mp3", quality=99)
