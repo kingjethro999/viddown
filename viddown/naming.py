@@ -17,7 +17,7 @@ def sanitize_filename(name: str, restrict: bool = False, max_len: int = 180) -> 
     if not s: s = "download"
     return s[:max_len].strip(". ") or "download"
 
-def expand_template(template: str, info: dict, restrict: bool = False) -> str:
+def expand_template(template: str, info: dict, restrict: bool = False, sanitize: bool = True) -> str:
     def repl(m):
         field, width, conv = m.group(1), m.group(2), m.group(3)
         value = info.get(field, "")
@@ -29,6 +29,7 @@ def expand_template(template: str, info: dict, restrict: bool = False) -> str:
         text = str(value)
         return f"{text:>{width}s}" if width else text
     out = _TEMPLATE_RE.sub(repl, template)
+    if not sanitize: return out
     # Sanitise each path segment so templates cannot escape the output dir.
     parts = [sanitize_filename(seg, restrict=restrict) if seg not in ("..",) else "_" for seg in out.replace("\\", "/").split("/")]
     return "/".join(parts)
