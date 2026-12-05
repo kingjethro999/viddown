@@ -1,0 +1,8 @@
+# Copy to ~/.config/viddown/config.toml and edit. CLI flags override these.
+output_dir = "downloads"
+user_agent = "browser"
+# proxy = "http://127.0.0.1:7890"
+# cookies = "/home/you/cookies.txt"
+retries = 5
+timeout = 20.0
+quiet = false
