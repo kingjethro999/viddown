@@ -133,7 +133,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                     print(f"WARNING: --exec command exited {proc.returncode}: {args.exec_cmd}", file=sys.stderr)
             if getattr(args, "extract_audio", False) and result.path is not None:
                 audio_dest = result.path.with_suffix("." + args.audio_format.lower().lstrip("."))
-                extract_audio(result.path, audio_dest, args.audio_format)
+                extract_audio(result.path, audio_dest, args.audio_format, quality=getattr(args, 'audio_quality', None))
                 final_path = audio_dest
                 if not args.quiet: print(f"[{cand.format_id}] Extracted audio -> {audio_dest}")
                 if not args.keep_video:
@@ -188,6 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--write-thumbnail", action="store_true", help="download the page thumbnail (og:image) alongside")
     p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
+    p.add_argument("--audio-quality", type=int, default=None, help="audio quality 0 (best) .. 10 for mp3/opus extraction")
     p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
     p.add_argument("--embed-subs", action="store_true", help="embed downloaded subtitles into the video with ffmpeg (implies --write-subs)")
     p.add_argument("--exec", dest="exec_cmd", default=None, metavar="CMD", help="run CMD after each download; {} is replaced by the file path")
