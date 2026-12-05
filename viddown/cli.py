@@ -49,6 +49,24 @@ def gather_urls(args) -> list[str]:
             if line and not line.startswith("#"): urls.append(line)
     return [validate_url(u) for u in urls]
 
+def parse_index_spec(spec: str, total: int) -> list[int]:
+    indices = []
+    for part in str(spec).split(","):
+        part = part.strip()
+        if not part: continue
+        if "-" in part:
+            lo_s, _, hi_s = part.partition("-")
+            try: lo, hi = int(lo_s), int(hi_s)
+            except ValueError: raise ValidationError(f"invalid --playlist-items range {part!r}") from None
+            if lo < 1 or hi < lo: raise ValidationError(f"invalid --playlist-items range {part!r}")
+            indices.extend(range(lo, hi+1))
+        else:
+            try: indices.append(int(part))
+            except ValueError: raise ValidationError(f"invalid --playlist-items item {part!r}") from None
+    out = [i for i in indices if 1 <= i <= total]
+    if not out: raise ValidationError(f"--playlist-items {spec!r} selects nothing (1..{total} available)")
+    return out
+
 def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) -> list:
     written = []
     langs = None
@@ -125,7 +143,11 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         if args.list_formats or args.simulate:
             print(format_candidates(info)); return 0 if args.list_formats else 0
         choice = "all" if args.all else args.format
-        candidates = select_candidates(info, choice)
+        if getattr(args, "playlist_items", None):
+            media = [c for c in info.candidates if c.kind != "subtitle"] or list(info.candidates)
+            candidates = [media[i-1] for i in parse_index_spec(args.playlist_items, len(media))]
+        else:
+            candidates = select_candidates(info, choice)
         output_dir = args.output_dir or cfg.output_dir or "."
         from .archive import DownloadArchive
         archive = DownloadArchive(args.download_archive) if getattr(args, "download_archive", None) else None
@@ -140,6 +162,7 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
             progress.finish()
             if result.status == "skipped":
                 if not args.quiet: print(f"[{cand.format_id}] Skipped (archive): {cand.url}")
+                if getattr(args, "break_on_existing", False): return 0
                 continue
             if not args.quiet: print(f"[{cand.format_id}] Downloaded -> {result.path} ({result.bytes_downloaded} bytes)")
             media_results.append(result)
@@ -158,6 +181,8 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                 if not args.keep_video:
                     try: result.path.unlink()
                     except OSError: pass
+            if getattr(args, "max_downloads", None) and idx >= args.max_downloads:
+                break
             if getattr(args, "sleep_interval", 0):
                 time.sleep(float(args.sleep_interval))
         if getattr(args, "write_thumbnail", False):
@@ -221,6 +246,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--match-title", default=None, help="only download if title matches this regex")
     p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
     p.add_argument("--match-filter", default=None, help="keep candidates matching e.g. 'duration < 60 & ext = mp4'")
+    p.add_argument("--playlist-items", default=None, help="candidate indices to download, e.g. '1,3-5' (overrides --format)")
+    p.add_argument("--max-downloads", type=int, default=None, help="stop after N successful downloads for this URL")
+    p.add_argument("--break-on-existing", action="store_true", help="stop this URL at the first archive/existing skip")
     p.add_argument("--max-filesize", default=None, help="abort direct downloads larger than this (e.g. 10M)")
     p.add_argument("--min-filesize", default=None, help="skip direct downloads smaller than this (e.g. 100K)")
     p.add_argument("--config", default=None, help="config file path (default: XDG config)")
@@ -264,6 +292,8 @@ def main(argv=None) -> int:
         if getattr(args, "max_filesize", None): args.max_filesize = parse_size(args.max_filesize)
         if getattr(args, "min_filesize", None): args.min_filesize = parse_size(args.min_filesize)
         if getattr(args, "rate_limit", None): args.rate_limit = parse_size(args.rate_limit)
+        if getattr(args, "max_downloads", None) is not None and int(args.max_downloads) < 1:
+            raise ValidationError("--max-downloads must be >= 1")
         if getattr(args, "buffer_size", None): args.buffer_size = parse_size(args.buffer_size)
         downloader = Downloader(client)
         code = 0
