@@ -25,10 +25,18 @@ def config_dir() -> Path:
 
 def default_config_path() -> Path: return config_dir()/"config.toml"
 
+def _strip_comment(line: str) -> str:
+    in_single = in_double = False
+    for i, ch in enumerate(line):
+        if ch == "'" and not in_double: in_single = not in_single
+        elif ch == '"' and not in_single: in_double = not in_double
+        elif ch == "#" and not in_single and not in_double: return line[:i]
+    return line
+
 def _mini_toml(text: str) -> dict:
     out = {}
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip() if '"' not in raw and "'" not in raw else raw.strip()
+        line = _strip_comment(raw).strip()
         if not line or (line.startswith("[") and line.endswith("]")): continue
         if "=" not in line: raise ConfigError(f"invalid config line: {raw!r}")
         key, value = (part.strip() for part in line.split("=", 1))
