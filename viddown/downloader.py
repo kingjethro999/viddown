@@ -21,6 +21,8 @@ class DownloadOptions:
     resume: bool = True
     restrict_filenames: bool = False
     threads: int = 4
+    max_filesize: int | None = None
+    min_filesize: int | None = None
     archive: object | None = None
     progress: object | None = None  # callable(downloaded:int,total:int|None)->None
     quiet: bool = False
@@ -96,6 +98,10 @@ class Downloader:
             elif status == 200:
                 resume_from = 0; mode = "wb"; downloaded = 0
                 total = int(hdrs["content-length"]) if hdrs.get("content-length", "").isdigit() else None
+            if total is not None and opts.max_filesize is not None and total > opts.max_filesize:
+                raise DownloadError(f"file too large: {total} bytes exceeds --max-filesize {opts.max_filesize}")
+            if total is not None and opts.min_filesize is not None and total < opts.min_filesize:
+                raise DownloadError(f"file too small: {total} bytes is below --min-filesize {opts.min_filesize}")
             with part.open(mode) as fh:
                 while True:
                     chunk = resp.read(CHUNK)
