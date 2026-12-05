@@ -28,3 +28,16 @@ circumvention features.
   `og:video`, or script-embedded CDN URLs — heuristically extractable.
 - **Encrypted variants** (EXT-X-KEY AES/SAMPLE-AES, Widevine) exist to
   enforce licences; downloading them means decryption = circumvention.
+
+## 3. Design choices
+- **Python standard library only** (`urllib`, `html.parser`, `xml.etree`,
+  `tomllib`): installable anywhere Python ≥3.10 runs; every line auditable
+  by an examiner — unlike a binary or a 50 MB extractor bundle.
+- **Generic extraction, not per-site:** meta tags + media elements + links
+  + bare-URL regex with dedupe/priority. Honest failure when a site needs
+  JS execution or login (409-style clarity beats silent wrong downloads).
+- **Correctness over cleverness:** `.part` files verified by byte count
+  before rename; Content-Range validated on resume; segment order preserved
+  under thread parallelism; output paths confined to the chosen directory.
+- **No circumvention by design:** encrypted playlists refused in the parser,
+  403s produce guidance (your UA/referer/your cookies), never bypass logic.
