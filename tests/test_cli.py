@@ -91,3 +91,8 @@ class TestDoctorFlag(CliCase):
     def test_doctor(self):
         code, out, _ = self.run_cli("--doctor")
         self.assertEqual(code, 0); self.assertIn("python", out); self.assertIn("ffmpeg", out)
+
+class TestCompletionFlag(CliCase):
+    def test_completion_scripts(self):
+        _, out, _ = self.run_cli("--completion", "bash"); self.assertIn("_viddown", out); self.assertIn("--list-formats", out)
+        _, out, _ = self.run_cli("--completion", "powershell"); self.assertIn("Register-ArgumentCompleter", out)
