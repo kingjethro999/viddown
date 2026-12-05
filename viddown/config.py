@@ -32,6 +32,8 @@ def _mini_toml(text: str) -> dict:
         if not line or (line.startswith("[") and line.endswith("]")): continue
         if "=" not in line: raise ConfigError(f"invalid config line: {raw!r}")
         key, value = (part.strip() for part in line.split("=", 1))
+        if not key or any(c.isspace() for c in key) or value.startswith("="):
+            raise ConfigError(f"invalid config line: {raw!r}")
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'": value = value[1:-1]
         elif value.lower() in ("true", "false"): value = value.lower() == "true"
         else:
