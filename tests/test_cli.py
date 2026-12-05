@@ -223,3 +223,13 @@ class TestStdinAndIgnoreConfig(CliCase):
             code, _, err = self.run_cli("--ignore-config", "--no-progress", "-P", str(cli_dir), s.url("/vid.mp4"))
             self.assertEqual(code, 0, err)
             self.assertTrue(list(cli_dir.glob("*.mp4"))); self.assertEqual(list(cfg_dir.glob("*.mp4")), [])
+
+class TestOutputTemplateCli(CliCase):
+    def test_output_template_and_dir_template(self):
+        with StubServer() as s:
+            code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "-o", "custom-%(index)02d.%(ext)s", s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            self.assertTrue((self.dir/"custom-01.mp4").is_file())
+            code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "-o", "nested/", "--force", s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            self.assertTrue((self.dir/"nested"/"download-1.mp4").is_file())
