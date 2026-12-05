@@ -95,6 +95,11 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         if getattr(args, "reject_title", None) and re.search(args.reject_title, _title):
             if not args.quiet: print(f"Skipping (--reject-title): {url}")
             return 0
+        if getattr(args, "match_filter", None):
+            from .filters import filter_candidates as _mf
+            media = [c for c in info.candidates if c.kind != "subtitle"]
+            subs = [c for c in info.candidates if c.kind == "subtitle"]
+            info.candidates = _mf(media, args.match_filter, info.title) + subs
         # EXTRA-AFTER-RESOLVE
         if getattr(args, "list_subs", False):
             subs = [c for c in info.candidates if c.kind == "subtitle"]
@@ -215,6 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sleep-interval", type=float, default=0.0, help="seconds to sleep between downloads")
     p.add_argument("--match-title", default=None, help="only download if title matches this regex")
     p.add_argument("--reject-title", default=None, help="skip if title matches this regex")
+    p.add_argument("--match-filter", default=None, help="keep candidates matching e.g. 'duration < 60 & ext = mp4'")
     p.add_argument("--max-filesize", default=None, help="abort direct downloads larger than this (e.g. 10M)")
     p.add_argument("--min-filesize", default=None, help="skip direct downloads smaller than this (e.g. 100K)")
     p.add_argument("--config", default=None, help="config file path (default: XDG config)")
@@ -252,6 +258,9 @@ def main(argv=None) -> int:
                             insecure=bool(getattr(args, "no_check_certificate", False)))
         if getattr(args, "match_title", None): re.compile(args.match_title)
         if getattr(args, "reject_title", None): re.compile(args.reject_title)
+        if getattr(args, "match_filter", None):
+            from .filters import parse_filter as _pf
+            _pf(args.match_filter)
         if getattr(args, "max_filesize", None): args.max_filesize = parse_size(args.max_filesize)
         if getattr(args, "min_filesize", None): args.min_filesize = parse_size(args.min_filesize)
         if getattr(args, "rate_limit", None): args.rate_limit = parse_size(args.rate_limit)
