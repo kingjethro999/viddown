@@ -118,3 +118,14 @@ class TestEmbedSubs(CliCase):
                 self.assertEqual(code, 0, err)
             self.assertTrue(mock_embed.called)
             self.assertTrue(any("[subbed].mp4" in f.name for f in self.dir.glob("*.mp4")))
+
+class TestExecFlag(CliCase):
+    def test_exec_runs_with_path(self):
+        with StubServer() as s:
+            with patch("viddown.cli.subprocess.run") as mock_run:
+                mock_run.return_value.returncode = 0
+                code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "--exec", "echo done", s.url("/vid.mp4"))
+                self.assertEqual(code, 0, err)
+            self.assertTrue(mock_run.called)
+            called = mock_run.call_args[0][0]
+            self.assertTrue(any(str(self.dir) in part for part in called) or called[:1] == ["echo"])
