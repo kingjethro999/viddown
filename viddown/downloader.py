@@ -1,6 +1,6 @@
 """Download engine: direct files (resumable), HLS and DASH segment assembly."""
 from __future__ import annotations
-import os
+import os, time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +23,7 @@ class DownloadOptions:
     threads: int = 4
     max_filesize: int | None = None
     min_filesize: int | None = None
+    rate_limit: int | None = None  # bytes/sec for direct downloads
     archive: object | None = None
     progress: object | None = None  # callable(downloaded:int,total:int|None)->None
     quiet: bool = False
@@ -46,6 +47,10 @@ def select_candidates(info: MediaInfo, choice: str = "best") -> list[MediaCandid
         key = lambda c: ((c.width or 0)*(c.height or 0), c.tbr or 0)
         return [(max if choice == "best" else min)(videos, key=key)]
     raise ExtractionError(f"unknown format {choice!r} (use a format id from --list-formats, an index, best, worst, or all)")
+
+def throttle_delay(session_bytes: int, elapsed: float, rate_limit: int | None) -> float:
+    if not rate_limit or rate_limit <= 0: return 0.0
+    return max(0.0, session_bytes / rate_limit - elapsed)
 
 class Downloader:
     def __init__(self, client):
@@ -106,12 +111,15 @@ class Downloader:
                 raise DownloadError(f"file too large: {total} bytes exceeds --max-filesize {opts.max_filesize}")
             if total is not None and opts.min_filesize is not None and total < opts.min_filesize:
                 raise DownloadError(f"file too small: {total} bytes is below --min-filesize {opts.min_filesize}")
+            session_start = time.monotonic(); session_bytes = 0
             with part.open(mode) as fh:
                 while True:
                     chunk = resp.read(CHUNK)
                     if not chunk: break
-                    fh.write(chunk); downloaded += len(chunk)
+                    fh.write(chunk); downloaded += len(chunk); session_bytes += len(chunk)
                     self._progress(opts, downloaded, total)
+                    delay = throttle_delay(session_bytes, time.monotonic() - session_start, opts.rate_limit)
+                    if delay > 0: time.sleep(delay)
         final_size = part.stat().st_size
         if total is not None and final_size != total:
             raise DownloadError(f"incomplete download of {url}: got {final_size} of {total} bytes (.part kept for resume)")
