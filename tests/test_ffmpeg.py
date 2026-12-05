@@ -9,3 +9,10 @@ class TestFFmpeg(unittest.TestCase):
         with self.assertRaises(Exception) as cm: extract_audio("a.mp4", "b.mp3", ffmpeg="/nonexistent/ffmpeg-xyz")
         self.assertIn("ffmpeg", str(cm.exception).lower())
 if __name__ == "__main__": unittest.main()
+
+class TestEmbedSubtitles(unittest.TestCase):
+    def test_missing_ffmpeg_message(self):
+        with self.assertRaises(Exception) as cm:
+            from viddown.ffmpeg import embed_subtitles
+            embed_subtitles("v.mp4", "s.vtt", "o.mp4", ffmpeg="/nonexistent/ffmpeg-xyz")
+        self.assertIn("ffmpeg", str(cm.exception).lower())
