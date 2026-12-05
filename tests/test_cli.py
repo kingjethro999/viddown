@@ -69,7 +69,7 @@ class TestCliFlows(CliCase):
             self.assertEqual(code, 0, err)
             subs = list(self.dir.glob("*.vtt")); self.assertEqual(len(subs), 1); self.assertIn(b"WEBVTT", subs[0].read_bytes())
     def test_extract_audio_with_fake_ffmpeg(self):
-        def fake(src, dest, fmt):
+        def fake(src, dest, fmt, **kwargs):
             Path(dest).write_bytes(b"AUDIO"); return Path(dest)
         with StubServer() as s, patch("viddown.cli.extract_audio", side_effect=fake):
             code, _, err = self.run_cli("-P", str(self.dir), "--no-progress", "--extract-audio", s.url("/vid.mp4"))
