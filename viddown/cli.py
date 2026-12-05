@@ -65,6 +65,17 @@ def _download_subtitles(info, client, opts: DownloadOptions, args, multi: bool) 
         if not args.quiet: print(f"[{cand.format_id}] Downloaded subtitles -> {dest}")
     return written
 
+def _download_thumbnails(info, client, output_dir: str, args) -> None:
+    for cand in info.candidates:
+        if cand.kind != "image": continue
+        data, _ = client.fetch_bytes(cand.url, info.headers)
+        stem = sanitize_filename(cand.title or info.title or "thumbnail", restrict=args.restrict_filenames)
+        dest = Path(output_dir) / f"{stem}.{cand.ext or 'jpg'}"
+        dest = unique_path(dest, overwrite=args.force)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        if not args.quiet: print(f"[{cand.format_id}] Downloaded thumbnail -> {dest}")
+
 def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
     try:
         info = resolve_url_media(url, client)
@@ -130,7 +141,9 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
                     except OSError: pass
             if getattr(args, "sleep_interval", 0):
                 time.sleep(float(args.sleep_interval))
-        if getattr(args, "write_subs", False):
+        if getattr(args, "write_thumbnail", False):
+            _download_thumbnails(info, client, output_dir, args)
+        if getattr(args, "write_subs", False) or getattr(args, "embed_subs", False):
             class _O: pass
             o = _O(); o.output_dir = output_dir
             sub_paths = _download_subtitles(info, client, o, args, len(candidates) > 1)
@@ -172,6 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--download-archive", default=None, help="file recording completed downloads to skip")
     p.add_argument("--write-info-json", action="store_true", help="write <title>.info.json alongside")
     p.add_argument("--write-subs", action="store_true", help="download subtitle tracks found on pages")
+    p.add_argument("--write-thumbnail", action="store_true", help="download the page thumbnail (og:image) alongside")
     p.add_argument("--extract-audio", action="store_true", help="convert downloaded media to audio with ffmpeg")
     p.add_argument("--audio-format", default="mp3", help="mp3|m4a|aac|wav|opus|flac (default mp3)")
     p.add_argument("--keep-video", action="store_true", help="keep source file after --extract-audio")
