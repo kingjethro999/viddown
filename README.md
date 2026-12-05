@@ -68,3 +68,24 @@ viddown --write-subs --write-info-json https://example.com/page
 
 Full table: `viddown --help`, examples: `docs/usage.md`.
 Config file: `~/.config/viddown/config.toml` (`VIDDOWN_HOME` overrides dir).
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -v    # integration tests use a localhost stub server
+./scripts/install-hooks.sh                   # every commit auto-bumps VERSION by 0.0.1
+```
+
+Versioning/commit policy: `CLAUDE.md`. Architecture: `docs/architecture.md`.
+Limits & ethics: `docs/limitations-and-ethics.md`. API (info JSON, config):
+`docs/api.md`. MIT licensed (`LICENSE`). Security: `SECURITY.md`.
+Contributing: `CONTRIBUTING.md`.
+
+## Why not just yt-dlp?
+
+yt-dlp is excellent and supports far more *sites* (it has per-site
+extractors). VidDown intentionally covers the generic web — direct,
+HLS, DASH and embedded media on public pages — in ~one dependency-free
+package you can read, hack, and learn from. If a site needs a bespoke
+extractor/JS challenge/login, VidDown will tell you plainly instead of
+pretending. Use the right tool for the site; respect its terms.
