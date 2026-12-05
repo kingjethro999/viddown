@@ -85,3 +85,11 @@ class TestTemplateDirectory(unittest.TestCase):
             info = resolve_url_media(s.url("/vid.mp4"), client)
             r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, output_template="sub/"))
             self.assertEqual(Path(r.path).parent.name, "sub"); self.assertTrue(Path(r.path).is_file())
+
+class TestBestAudioPreference(unittest.TestCase):
+    def test_mp3_preferred_over_higher_tbr_webm(self):
+        from viddown.models import MediaInfo as _MI
+        a = MediaCandidate("https://x/a.webm", kind="audio", ext="webm", tbr=999999, format_id="w")
+        b = MediaCandidate("https://x/b.mp3", kind="audio", ext="mp3", tbr=128000, format_id="m")
+        info = _MI("https://x/p", None, [a, b])
+        self.assertEqual(select_candidates(info, "bestaudio")[0].format_id, "m")
