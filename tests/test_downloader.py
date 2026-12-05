@@ -56,3 +56,16 @@ class TestSizeLimits(unittest.TestCase):
                 dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, max_filesize=10))
             with self.assertRaises(Exception):
                 dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, min_filesize=10**9))
+
+class TestRateLimit(unittest.TestCase):
+    def test_throttle_delay_math(self):
+        from viddown.downloader import throttle_delay
+        self.assertAlmostEqual(throttle_delay(1000, 0.0, 1000), 1.0)
+        self.assertEqual(throttle_delay(1000, 2.0, 1000), 0.0)
+        self.assertEqual(throttle_delay(1000, 0.0, None), 0.0)
+    def test_rate_limited_download_completes(self):
+        client = HttpClient(retries=0, retry_delay=0); dl = Downloader(client)
+        with StubServer() as s, tempfile.TemporaryDirectory() as d:
+            info = resolve_url_media(s.url("/vid.mp4"), client)
+            r = dl.download(info.candidates[0], info, DownloadOptions(output_dir=d, rate_limit=10**9))
+            self.assertEqual(Path(r.path).read_bytes(), VIDEO_BYTES)
