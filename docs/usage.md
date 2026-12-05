@@ -74,3 +74,18 @@ viddown --match-title 'live|demo' URL1 URL2   # regex on title
 viddown --doctor                              # python/ffmpeg/config check
 ```
 Exit codes: 0 ok · 1 a URL failed (others may have succeeded) · 2 usage error.
+
+## Troubleshooting
+- **"no downloadable media found"** — the page likely builds its player
+  with JavaScript, or needs login. Try `--cookies` (your export) or a
+  different `--user-agent`; if it still fails, the media isn't statically
+  accessible — that's a site limitation, not a crash (see
+  `docs/limitations-and-ethics.md`).
+- **403** — site refused the request. Honest knobs: `--user-agent`,
+  `--referer`, your own `--cookies`, your own `--proxy`. Don't escalate.
+- **Resume not working** — the server ignored Range (200 instead of 206):
+  VidDown restarts cleanly and verifies size before finalising.
+- **Stuck `.part` files** — delete them and retry; they're never renamed
+  to finished files until the byte count checks out.
+- **TLS errors on a test server** — `--no-check-certificate` exists for
+  your own local testing only; never use it for real sites you care about.
