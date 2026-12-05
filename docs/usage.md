@@ -19,7 +19,7 @@ position. `--match-filter 'height >= 720 & ext = mp4'` filters candidates
 
 ## Output
 ```sh
-viddown -P ~/Videos -o '%(title)s-consider.%(ext)s' URL
+viddown -P ~/Videos -o '%(title)s.%(ext)s' URL
 viddown -P ~/Videos -o 'series/' URL              # trailing slash = directory
 viddown --restrict-filenames URL                  # ASCII-safe names
 viddown --download-archive archive.txt URL        # skip finished URLs on re-runs
