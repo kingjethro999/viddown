@@ -96,3 +96,13 @@ class TestCompletionFlag(CliCase):
     def test_completion_scripts(self):
         _, out, _ = self.run_cli("--completion", "bash"); self.assertIn("_viddown", out); self.assertIn("--list-formats", out)
         _, out, _ = self.run_cli("--completion", "powershell"); self.assertIn("Register-ArgumentCompleter", out)
+
+class TestPrintAndRateLimitFlags(CliCase):
+    def test_print_template_with_list(self):
+        with StubServer() as s:
+            code, out, err = self.run_cli("--print", "%(title)s|%(ext)s", "-F", s.url("/page.html"))
+            self.assertEqual(code, 0, err); self.assertIn("Stub Video|", out)
+    def test_rate_limit_flag_parsed(self):
+        with StubServer() as s:
+            code, _, err = self.run_cli("--rate-limit", "5M", "--no-progress", "-P", str(self.dir), s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
