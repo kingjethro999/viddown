@@ -79,7 +79,10 @@ class Downloader:
         opts = opts or DownloadOptions()
         if opts.archive is not None and opts.archive.contains_url(candidate.url, candidate.format_id):
             return DownloadResult(candidate.url, None, "skipped", 0, "already in download archive", candidate.format_id)
-        headers = dict(info.headers or {})
+        # Suggested headers (e.g. Referer=page URL) must not override headers
+        # the user explicitly set on the client (--referer/--add-header).
+        client_keys = {k.lower() for k in getattr(self.client, "headers", {})}
+        headers = {k: v for k, v in (info.headers or {}).items() if k.lower() not in client_keys}
         dest = self._output_path(candidate, info, opts, index)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if candidate.protocol == "m3u8_native" or candidate.url.lower().split("?")[0].endswith(".m3u8"):
