@@ -107,7 +107,7 @@ one failing URL never aborts the rest (exit code 1 if any failed).
 Linux/macOS terminal queue UI (Stacher-style layout): URL bar with format
 selector on top, output/concurrency toolbar, queue cards with
 status/title/size/progress, footer with waiting/done counts + overall %.
-Keys: type+Enter add **and download** (paste several URLs at once — downloads requested while one is running are queued automatically and start when it finishes) · Enter with an empty URL bar starts all queued items · Tab list · ↑↓/jk select · Enter download · D all ·
+Keys: type+Enter add **and download** (paste several URLs at once — downloads requested while one is running are queued automatically and start when it finishes) · Enter with an empty URL bar starts all queued items · Tab list · ↑↓/jk/wheel/PgUp/PgDn/Home/End scroll (arrows work from the URL bar too) · Enter download · D all ·
 x remove · c clear completed · C clear ALL · f/F format · o output (Enter/Esc) · +/- concurrency · q quit.
 State persists to `--queue-file` (default `~/.config/viddown/queue.json`);
 seed it from the CLI: `viddown --tui URL1 URL2`.
