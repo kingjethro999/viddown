@@ -91,7 +91,7 @@ def handle_key(state: TuiState, key: str) -> str:
             if state.focus == "input":
                 state.add_from_input(); return "add"
             state.confirm_output(); return "output"
-        if key == "esc":
+        if key == "esc" or key == "tab":
             state.focus = "list"; return "focus"
         if key == "backspace":
             setattr(state, buf, getattr(state, buf)[:-1]); return "redraw"
