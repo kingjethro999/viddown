@@ -296,7 +296,6 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
         except curses.error:
             pass
         def attr(style):
-            pairs = {"accent": getattr(curses, "color_pair", lambda n: 0)(1) if hasattr(curses, "color_pair") else 0}
             base = {"accent": curses.A_BOLD, "dim": curses.A_DIM, "warn": curses.A_BOLD,
                     "error": curses.A_BOLD, "selected": curses.A_REVERSE | curses.A_BOLD,
                     "header": curses.A_BOLD}
