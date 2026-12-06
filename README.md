@@ -84,7 +84,7 @@ viddown --tui                                  # terminal queue UI (below)
 
 **TUI** (`viddown --tui`, Linux/macOS curses): a Stacher-style queue screen —
 paste URLs into the top bar (Enter adds and downloads), Tab to the list, ↑↓ to select,
-Enter downloads the selection, `D` downloads all, `x` removes, `f` cycles
+Enter downloads the selection, `D` downloads all, `x` removes, `C` clears the whole queue, `f` cycles
 format (best/bestaudio/worst/all), `o` output folder, `+/-` concurrency.
 Cards show status (QUEUED / FETCHING / DOWNLOADING % / COMPLETE / FAILED),
 title, size and a progress bar; the footer summarises waiting/done counts
