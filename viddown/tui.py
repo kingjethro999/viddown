@@ -112,7 +112,10 @@ def handle_key(state: TuiState, key: str) -> str:
     """Apply one normalised key. Returns an action for the curses adapter."""
     if key == "ctrl_c":
         return "quit"
-    if state.focus in ("input", "output"):
+    _NAV = {"down", "up", "wheel_down", "wheel_up", "page_down", "page_up", "home", "end"}
+    if key in _NAV:
+        state.focus = "list"
+    elif state.focus in ("input", "output"):
         buf = "input_text" if state.focus == "input" else "output_text"
         if key == "enter":
             if state.focus == "input":
@@ -133,8 +136,12 @@ def handle_key(state: TuiState, key: str) -> str:
     # list focus
     if key == "q": return "quit"
     if key in ("tab", "a"): state.focus = "input"; return "focus"
-    if key in ("down", "j"): state.selected += 1; state._clamp_selection(); return "redraw"
-    if key in ("up", "k"): state.selected -= 1; state._clamp_selection(); return "redraw"
+    if key in ("down", "wheel_down", "j"): state.selected += 1; state._clamp_selection(); return "redraw"
+    if key in ("up", "wheel_up", "k"): state.selected -= 1; state._clamp_selection(); return "redraw"
+    if key == "page_down": state.selected += 5; state._clamp_selection(); return "redraw"
+    if key == "page_up": state.selected -= 5; state._clamp_selection(); return "redraw"
+    if key == "home": state.selected = 0; return "redraw"
+    if key == "end": state.selected = max(0, len(state.queue.items) - 1); return "redraw"
     if key == "enter": return "download_selected" if state.queue.items else "none"
     if key == "D": return "download_all" if state.queue.items else "none"
     if key in ("x", "d"): state.remove_selected(); return "remove"
@@ -289,7 +296,8 @@ def curses_key_name(code: int) -> str:
     """Translate a curses getch() code to handle_key()'s normalised key."""
     if code is None or code < 0: return "none"
     named = {10: "enter", 13: "enter", 9: "tab", 27: "esc", 127: "backspace",
-             263: "backspace", 259: "up", 258: "down", 260: "left", 261: "right", 3: "ctrl_c"}
+             263: "backspace", 259: "up", 258: "down", 260: "left", 261: "right", 3: "ctrl_c",
+             338: "page_down", 339: "page_up", 262: "home", 360: "end"}
     if code in named: return named[code]
     try: ch = chr(code)
     except (ValueError, OverflowError): return "none"
