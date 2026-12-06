@@ -25,6 +25,7 @@ class TuiState:
     concurrent: int = 1
     message: str = ""
     running: bool = False
+    pending_downloads: list = field(default_factory=list)  # indices requested while busy
 
     def __post_init__(self):
         if self.format_choice not in FORMATS: self.format_choice = "best"
@@ -51,6 +52,26 @@ class TuiState:
         self.selected = self.queue.items.index(item)
         self.message = f"Added to queue: {item.url}" if is_new else f"Already in queue: {item.url}"
         return is_new
+
+    def queue_download(self, indices) -> list:
+        """Record download intent for indices.
+
+        Returns indices to start now (empty when a download is running —
+        the intent is stored in pending_downloads and the adapter starts
+        it when the current run finishes). Never silently drops requests.
+        """
+        wanted = [i for i in indices if 0 <= i < len(self.queue.items)]
+        if self.running:
+            for i in wanted:
+                if i not in self.pending_downloads: self.pending_downloads.append(i)
+            if wanted: self.message = f"Queued {len(wanted)} download(s) after the current one."
+            return []
+        return wanted
+
+    def pop_pending(self) -> list:
+        pending = [i for i in self.pending_downloads if 0 <= i < len(self.queue.items)]
+        self.pending_downloads = []
+        return pending
 
     def cycle_format(self, step: int = 1) -> str:
         i = FORMATS.index(self.format_choice)
@@ -95,8 +116,12 @@ def handle_key(state: TuiState, key: str) -> str:
         buf = "input_text" if state.focus == "input" else "output_text"
         if key == "enter":
             if state.focus == "input":
-                # Stacher pattern: Enter in the URL bar adds AND downloads.
-                return "download_selected" if state.add_from_input() else "add"
+                if state.input_text.strip():
+                    # Stacher pattern: Enter in the URL bar adds AND downloads.
+                    return "download_selected" if state.add_from_input() else "add"
+                if any(i.status in ("queued", "fetching", "failed") for i in state.queue.items):
+                    return "download_all"
+                state.add_from_input(); return "add"
             state.confirm_output(); return "output"
         if key == "esc" or key == "tab":
             state.focus = "list"; return "focus"
@@ -291,13 +316,18 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
             try: state.queue.save(queue_file)
             except OSError as exc: state.message = f"Could not save queue: {exc}"
 
-    def _start_download(indices):
+    def _start_download(indices, force=False):
         if download_one is None:
             state.message = "No downloader configured for this session."; return
+        wanted = state.queue_download(indices)
         if state.running:
-            state.message = "Downloads already running…"; return
-        items = [state.queue.items[i] for i in indices if 0 <= i < len(state.queue.items)]
-        if not items: return
+            return  # intent recorded in pending_downloads; main loop starts it later
+        items = []
+        for i in wanted:
+            item = state.queue.items[i]
+            if force or item.status not in ("done", "skipped"): items.append(item)
+        if not items:
+            state.message = "Nothing queued to download."; return
         state.running = True
         state.message = f"Downloading {len(items)} item(s)…"
         def worker():
@@ -353,10 +383,13 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
             stdscr.refresh()
             try: code = stdscr.getch()
             except KeyboardInterrupt: break
-            if code < 0: continue
+            if code < 0:
+                if not state.running and state.pending_downloads:
+                    _start_download(state.pop_pending())
+                continue
             action = handle_key(state, curses_key_name(code))
             if action == "quit": break
-            if action == "download_selected": _save(); _start_download([state.selected])
+            if action == "download_selected": _save(); _start_download([state.selected], force=True)
             elif action == "download_all": _save(); _start_download(list(range(len(state.queue.items))))
             elif action in ("add", "remove", "clear", "clear_all", "output"): _save()
         _save()
