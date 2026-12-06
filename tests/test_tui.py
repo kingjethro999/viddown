@@ -77,3 +77,12 @@ class TestRenderResponsive(unittest.TestCase):
         lines = render_frame(self._state(), 40, 14)
         footer = plain_line(lines[-2])
         self.assertIn("50%", footer); self.assertIn("]", footer); self.assertLessEqual(len(footer), 40)
+
+class TestClearAll(unittest.TestCase):
+    def test_C_clears_everything(self):
+        s = TuiState(); s.focus = "list"
+        for u in ("https://x/a.mp4", "https://x/b.mp4", "https://x/c.mp4"): s.queue.add(u)
+        s.queue.items[0].status = "done"
+        self.assertEqual(handle_key(s, "C"), "clear_all")
+        self.assertEqual(len(s.queue.items), 0); self.assertIn("Cleared 3", s.message)
+        self.assertEqual(handle_key(s, "C"), "clear_all")  # empty is fine too
