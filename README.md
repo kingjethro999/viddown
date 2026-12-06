@@ -27,6 +27,9 @@ git clone https://github.com/kingjethro999/viddown.git
 cd viddown
 ./scripts/install-hooks.sh     # optional unless you commit (version hook)
 pip install -e .               # optional: provides the `viddown` command
+./install.sh                   # …or the one-shot installer (Linux/macOS):
+                               # venv + ~/.local/bin link, --uninstall to undo
+.\install.ps1                  # Windows PowerShell equivalent (venv + PATH shim)
 python3 -m viddown --help      # …or run from the checkout, no install needed
 ./viddown.sh --help            # …or the no-install wrapper
 ```
@@ -68,6 +71,26 @@ viddown --write-subs --write-info-json https://example.com/page
 
 Full table: `viddown --help`, examples: `docs/usage.md`.
 Config file: `~/.config/viddown/config.toml` (`VIDDOWN_HOME` overrides dir).
+
+## Batch downloads & TUI
+
+```sh
+viddown --batch-file urls.txt -P ~/Videos
+viddown --batch-file urls.txt --batch-concurrent 4 --batch-log results.jsonl
+viddown --save-queue queue.json URL1 URL2      # bookmark a batch…
+viddown --from-queue queue.json                # …download it later
+viddown --tui                                  # terminal queue UI (below)
+```
+
+**TUI** (`viddown --tui`, Linux/macOS curses): a Stacher-style queue screen —
+paste URLs into the top bar (Enter adds), Tab to the list, ↑↓ to select,
+Enter downloads the selection, `D` downloads all, `x` removes, `f` cycles
+format (best/bestaudio/worst/all), `o` output folder, `+/-` concurrency.
+Cards show status (QUEUED / FETCHING / DOWNLOADING % / COMPLETE / FAILED),
+title, size and a progress bar; the footer summarises waiting/done counts
+and overall progress. The queue persists to `--queue-file`
+(default: config dir `queue.json`). On Windows without curses it prints a
+clear fallback to the CLI flags.
 
 ## Development
 
