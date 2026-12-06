@@ -97,6 +97,7 @@ viddown --batch-file urls.txt --batch-concurrent 4 # 4 URLs at once
 viddown --batch-file urls.txt --batch-log batch.jsonl
 viddown --save-queue queue.json URL1 URL2          # save now…
 viddown --from-queue queue.json                    # …run later (statuses persist)
+viddown --clear-queue                              # delete the saved queue entirely
 viddown --batch-concurrent 3 --from-queue queue.json -P ~/Videos
 ```
 Batch order is preserved in reports even when downloads run concurrently;
@@ -107,6 +108,6 @@ Linux/macOS terminal queue UI (Stacher-style layout): URL bar with format
 selector on top, output/concurrency toolbar, queue cards with
 status/title/size/progress, footer with waiting/done counts + overall %.
 Keys: type+Enter add **and download** · Tab list · ↑↓/jk select · Enter download · D all ·
-x remove · c clear completed · f/F format · o output (Enter/Esc) · +/- concurrency · q quit.
+x remove · c clear completed · C clear ALL · f/F format · o output (Enter/Esc) · +/- concurrency · q quit.
 State persists to `--queue-file` (default `~/.config/viddown/queue.json`);
 seed it from the CLI: `viddown --tui URL1 URL2`.
