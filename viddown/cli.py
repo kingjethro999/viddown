@@ -266,6 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--from-queue", default=None, metavar="FILE", help="download URLs from a saved batch queue, then update it")
     p.add_argument("--tui", action="store_true", help="open the terminal queue UI (Stacher-style: URL bar + batch queue)")
     p.add_argument("--queue-file", default=None, help="TUI queue persistence file (default: config dir/queue.json)")
+    p.add_argument("--clear-queue", nargs="?", const="__default__", default=None, metavar="FILE", help="delete the saved batch queue (default file, or FILE) and exit")
     return p
 
 def main(argv=None) -> int:
@@ -281,6 +282,15 @@ def main(argv=None) -> int:
             checks = run_checks()
             print(format_report(checks))
             return 1 if any(c["status"] == "fail" for c in checks) else 0
+        if getattr(args, "clear_queue", None) is not None:
+            if getattr(args, "tui", False):
+                raise ValidationError("--clear-queue cannot be combined with --tui (press C in the TUI to clear all)")
+            qpath = (config_dir() / "queue.json") if args.clear_queue == "__default__" else Path(args.clear_queue)
+            if qpath.is_file():
+                qpath.unlink(); print(f"Cleared queue file {qpath}")
+            else:
+                print(f"No queue file at {qpath} (nothing to clear)")
+            return 0
         if getattr(args, "save_queue", None) and getattr(args, "from_queue", None):
             raise ValidationError("--save-queue and --from-queue cannot be used together")
         if getattr(args, "tui", False) and (getattr(args, "save_queue", None) or getattr(args, "from_queue", None)):
