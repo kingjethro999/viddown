@@ -22,6 +22,8 @@ Optional after download: ffmpeg audio extract / subtitle convert+embed, --exec
 | Download | `downloader.py` | Selection (best/worst/bestaudio/all/index/id), resume, size/rate limits, archive skips |
 | Output | `naming.py`, `archive.py` | `%(title)s`-style templates, traversal confinement, uniquifier, download-archive |
 | Misc | `config.py`, `progress.py`, `filters.py`, `ffmpeg.py`, `doctor.py`, `completion.py` | Config file, progress bar, match-filters, audio/subtitle ffmpeg, diagnostics, generated completions |
+| Batch | `batch.py` | Queue model (persisted JSON), batch-text parsing, concurrent runner with per-item error capture |
+| TUI | `tui.py` | Pure state/keyboard model + Stacher-style renderer; curses adapter downloads in threads with live progress |
 
 ## Design choices
 - **Python stdlib only** (urllib, html.parser, xml.etree, tomllib): zero
@@ -34,3 +36,12 @@ Optional after download: ffmpeg audio extract / subtitle convert+embed, --exec
 - **Segment downloads preserve order** (`pool.map`) while fetching in parallel.
 - **Path confinement:** output templates are sanitised per-segment and the
   resolved path must stay under the output directory (no `../` escapes).
+
+
+## Batch & TUI flow
+`--batch-file`/`--from-queue` build `BatchItem`s; `batch.run_batch` executes
+them (sequential or threaded, order-preserved results, failures isolated).
+The TUI renders the same queue as cards (URL bar → toolbar → cards →
+status footer) and reuses `run_batch` in a worker thread, updating item
+progress via the downloader's progress callback. Queue JSON persists to
+`--queue-file` so a batch survives closing the TUI.
