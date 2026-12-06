@@ -12,3 +12,6 @@ Version bumps by `0.0.1` on every commit (see `CLAUDE.md`):
 - Subtitles/thumbnails, ffmpeg audio extraction + subtitle convert/embed, --exec hooks, --print templates, shell completions, --doctor.
 ### Fixed
 - Referer precedence (explicit --referer/--add-header now win over suggested headers), MPD SegmentList Initialization lookup, fallback TOML key/comment parsing.
+- Batch downloads: `--batch-concurrent`, `--batch-log` (JSONL), `--save-queue`/`--from-queue` persisted queues.
+- Terminal UI (`--tui`, curses): Stacher-style URL bar + queue cards + status footer, live progress, queue persistence (`--queue-file`).
+- Installers: `install.sh` (Linux/macOS) and `install.ps1` (Windows) — venv + PATH-link, with uninstall/purge.
