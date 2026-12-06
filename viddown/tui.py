@@ -74,6 +74,12 @@ class TuiState:
         if new_index != self.selected:
             self.queue.move(self.selected, new_index); self.selected = new_index
 
+    def clear_all(self) -> int:
+        n = len(self.queue.items)
+        self.queue.items.clear(); self.selected = 0
+        self.message = f"Cleared {n} item(s) from queue." if n else "Queue is already empty."
+        return n
+
     def begin_output_edit(self) -> None:
         self.output_text = self.output_dir; self.focus = "output"
 
@@ -108,6 +114,7 @@ def handle_key(state: TuiState, key: str) -> str:
     if key == "D": return "download_all" if state.queue.items else "none"
     if key in ("x", "d"): state.remove_selected(); return "remove"
     if key == "c": n = state.queue.clear_completed(); state.message = f"Cleared {n} completed."; state._clamp_selection(); return "clear"
+    if key == "C": state.clear_all(); return "clear_all"
     if key == "f": state.cycle_format(1); return "format"
     if key == "F": state.cycle_format(-1); return "format"
     if key == "+": state.adjust_concurrent(1); return "concurrent"
@@ -184,7 +191,7 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
         empty = ["", "No downloads yet.", "",
                  "Paste a URL in the bar above and press Enter — it queues and downloads.",
                  "Tab focuses the list: arrows move, Enter downloads selection, D downloads all.",
-                 "f cycles format · o output folder · +/- concurrency · q quit"]
+                 "f cycles format · o output folder · +/- concurrency · C clear all · q quit"]
         for i in range(avail):
             text = empty[i] if i < len(empty) else ""
             lines.append([Segment(_pad(("  " + text) if text else "", w), "header" if text == "No downloads yet." else "dim")])
@@ -250,7 +257,7 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
     elif state.focus == "input":
         lines.append([Segment(_pad(" Enter: add + download URL · Tab: queue list · Ctrl-C: quit", w), "dim")])
     else:
-        lines.append([Segment(_pad(" ↑↓: move · Enter: download · D: all · x: remove · f: format · o: output · q: quit", w), "dim")])
+        lines.append([Segment(_pad(" ↑↓: move · Enter: download · D: all · x: remove · C: clear all · f: format · o: output · q: quit", w), "dim")])
     return lines[:h]
 
 def curses_key_name(code: int) -> str:
@@ -351,6 +358,6 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
             if action == "quit": break
             if action == "download_selected": _save(); _start_download([state.selected])
             elif action == "download_all": _save(); _start_download(list(range(len(state.queue.items))))
-            elif action in ("add", "remove", "clear", "output"): _save()
+            elif action in ("add", "remove", "clear", "clear_all", "output"): _save()
         _save()
     curses.wrapper(main)
