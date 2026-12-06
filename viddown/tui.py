@@ -347,6 +347,8 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
     def main(stdscr):
         try: curses.curs_set(0)
         except curses.error: pass
+        try: stdscr.keypad(True)  # decode arrows/Home/End/PgUp/PgDn as KEY_* codes
+        except curses.error: pass
         try:
             curses.start_color()
             curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
