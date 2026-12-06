@@ -350,7 +350,14 @@ def main(argv=None) -> int:
                 ns.quiet = True; ns.no_progress = True
                 ns.playlist_items = None; ns.match_title = None; ns.reject_title = None; ns.match_filter = None
                 ns.dump_json = False; ns.list_formats = False; ns.simulate = False; ns.list_subs = False
-                return process_url(item.url, client, downloader, ns, cfg, progress_callback=progress_cb)
+                collected = []
+                code = process_url(item.url, client, downloader, ns, cfg, progress_callback=progress_cb, results=collected)
+                if collected:
+                    _r = collected[-1]
+                    if _r.path is not None: item.output = str(_r.path)
+                    if _r.bytes_downloaded: item.bytes_done = _r.bytes_downloaded; item.bytes_total = _r.bytes_downloaded
+                    if _r.format_id: item.format_id = _r.format_id
+                return code
             run_tui(tui_state, _download_one, queue_file=qpath)
             return 0
         items = queue.items if queue is not None else [BatchItem(u) for u in urls]
