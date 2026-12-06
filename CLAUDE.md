@@ -41,7 +41,10 @@ public HTML pages. Read `README.md` + `docs/` before changing behaviour.
   `models.py` candidate/result dataclasses · `naming.py` output templates ·
   `archive.py` download-archive · `config.py` config file ·
   `progress.py` stderr progress · `ffmpeg.py` optional audio extraction ·
-  `info.py` `--dump-json` payloads · `headers.py` UA presets + cookies.txt.
+  `info.py` `--dump-json` payloads · `headers.py` UA presets + cookies.txt ·
+  `doctor.py` diagnostics · `completion.py` completions · `batch.py` batch
+  queue + concurrent runner · `tui.py` curses queue UI (`--tui`) ·
+  `install.sh`/`install.ps1` one-shot installers (venv + PATH link).
 
 ## Quality rules
 - Python stdlib only (tonllib for config on 3.11+ with fallback parser).
