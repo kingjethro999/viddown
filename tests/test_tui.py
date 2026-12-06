@@ -46,3 +46,10 @@ class TestRender(unittest.TestCase):
         out = self.frame_text(s, 40, 10)
         self.assertIn("VIDDOWN", out)
 if __name__ == "__main__": unittest.main()
+
+class TestCursesKeyNames(unittest.TestCase):
+    def test_key_translation(self):
+        from viddown.tui import curses_key_name
+        self.assertEqual(curses_key_name(10), "enter"); self.assertEqual(curses_key_name(259), "up")
+        self.assertEqual(curses_key_name(258), "down"); self.assertEqual(curses_key_name(9), "tab")
+        self.assertEqual(curses_key_name(ord("q")), "q"); self.assertEqual(curses_key_name(-1), "none")
