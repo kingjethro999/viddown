@@ -86,3 +86,21 @@ class TestClearAll(unittest.TestCase):
         self.assertEqual(handle_key(s, "C"), "clear_all")
         self.assertEqual(len(s.queue.items), 0); self.assertIn("Cleared 3", s.message)
         self.assertEqual(handle_key(s, "C"), "clear_all")  # empty is fine too
+
+class TestPendingDownloads(unittest.TestCase):
+    def test_intents_queued_while_running_never_dropped(self):
+        s = TuiState()
+        for u in ("https://x/a.mp4", "https://x/b.mp4", "https://x/c.mp4"): s.queue.add(u)
+        s.running = True
+        self.assertEqual(s.queue_download([1, 2, 2]), [])
+        self.assertEqual(s.pending_downloads, [1, 2])  # deduped, order kept
+        s.running = False
+        self.assertEqual(s.pop_pending(), [1, 2]); self.assertEqual(s.pending_downloads, [])
+    def test_queue_download_when_idle_starts_now(self):
+        s = TuiState(); s.queue.add("https://x/a.mp4")
+        self.assertEqual(s.queue_download([0]), [0]); self.assertEqual(s.pending_downloads, [])
+    def test_empty_enter_starts_queued_downloads(self):
+        s = TuiState(); s.queue.add("https://x/a.mp4")  # focus=input, input empty
+        self.assertEqual(handle_key(s, "enter"), "download_all")
+        s2 = TuiState()
+        self.assertEqual(handle_key(s2, "enter"), "add")  # nothing queued: just the hint message
