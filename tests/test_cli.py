@@ -233,3 +233,28 @@ class TestOutputTemplateCli(CliCase):
             code, _, err = self.run_cli("--no-progress", "-P", str(self.dir), "-o", "nested/", "--force", s.url("/vid.mp4"))
             self.assertEqual(code, 0, err)
             self.assertTrue((self.dir/"nested"/"download-1.mp4").is_file())
+
+class TestBatchCli(CliCase):
+    def test_concurrent_batch_and_log(self):
+        import json as _json
+        with StubServer() as s:
+            batch = self.dir/"urls.txt"
+            batch.write_text(f"{s.url('/vid.mp4')}\n{s.url('/song.mp3')}\n", encoding="utf-8")
+            log = self.dir/"batch.jsonl"
+            code, _, err = self.run_cli("--batch-file", str(batch), "--batch-concurrent", "2", "--batch-log", str(log), "-P", str(self.dir), "--no-progress")
+            self.assertEqual(code, 0, err)
+            self.assertTrue(list(self.dir.glob("*.mp4"))); self.assertTrue(list(self.dir.glob("*.mp3")))
+            lines = [ _json.loads(l) for l in log.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(len(lines), 2); self.assertTrue(all(l["exit_code"] == 0 for l in lines))
+    def test_save_and_from_queue(self):
+        with StubServer() as s:
+            qfile = self.dir/"queue.json"
+            code, out, err = self.run_cli("--save-queue", str(qfile), s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err); self.assertEqual(list(self.dir.glob("*.mp4")), [])
+            code, _, err = self.run_cli("--from-queue", str(qfile), "-P", str(self.dir), "--no-progress")
+            self.assertEqual(code, 0, err); self.assertTrue(list(self.dir.glob("*.mp4")))
+            import json as _json
+            saved = _json.loads(qfile.read_text(encoding="utf-8"))
+            self.assertEqual(saved["items"][0]["status"], "done")
+    def test_batch_concurrent_validated(self):
+        self.assertEqual(self.run_cli("--batch-concurrent", "0", "https://example.com/a.mp4")[0], 2)
