@@ -53,3 +53,26 @@ class TestCursesKeyNames(unittest.TestCase):
         self.assertEqual(curses_key_name(10), "enter"); self.assertEqual(curses_key_name(259), "up")
         self.assertEqual(curses_key_name(258), "down"); self.assertEqual(curses_key_name(9), "tab")
         self.assertEqual(curses_key_name(ord("q")), "q"); self.assertEqual(curses_key_name(-1), "none")
+
+class TestRenderResponsive(unittest.TestCase):
+    def _state(self):
+        s = TuiState()
+        s.queue.items = [
+            BatchItem("https://x/a.mp4", "done", title="Finished"),
+            BatchItem("https://x/b.mp4", "downloading", title="Current", bytes_done=50, bytes_total=200),
+            BatchItem("https://x/c.mp4", "queued", title="Queued Video"),
+            BatchItem("https://x/d.mp4", "failed", title="Failed Video", message="HTTP 403 - site refused request"),
+        ]
+        return s
+    def test_standard_height_shows_three_cards(self):
+        lines = render_frame(self._state(), 80, 24)
+        out = "\n".join(plain_line(l) for l in lines)
+        self.assertIn("COMPLETE", out); self.assertIn("DOWNLOADING", out); self.assertIn("QUEUED", out)
+    def test_scrolled_to_failed_shows_failed_card(self):
+        s = self._state(); s.selected = 3; s.focus = "list"
+        out = "\n".join(plain_line(l) for l in render_frame(s, 80, 24))
+        self.assertIn("FAILED", out); self.assertIn("HTTP 403", out)
+    def test_narrow_footer_shows_percent_and_bracket(self):
+        lines = render_frame(self._state(), 40, 14)
+        footer = plain_line(lines[-2])
+        self.assertIn("50%", footer); self.assertIn("]", footer); self.assertLessEqual(len(footer), 40)
