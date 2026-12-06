@@ -229,3 +229,105 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
     else:
         lines.append([Segment(_pad(" ↑↓: move · Enter: download · D: all · x: remove · f: format · o: output · q: quit", w), "dim")])
     return lines[:h]
+
+def curses_key_name(code: int) -> str:
+    """Translate a curses getch() code to handle_key()'s normalised key."""
+    if code is None or code < 0: return "none"
+    named = {10: "enter", 13: "enter", 9: "tab", 27: "esc", 127: "backspace",
+             263: "backspace", 259: "up", 258: "down", 260: "left", 261: "right", 3: "ctrl_c"}
+    if code in named: return named[code]
+    try: ch = chr(code)
+    except (ValueError, OverflowError): return "none"
+    return ch if ch.isprintable() else "none"
+
+def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
+    """Curses adapter: renders render_frame(), polls keys, downloads in threads.
+
+    download_one(item, progress_callback) -> int exit code (0 = success).
+    Raises UnsupportedError where curses is unavailable (e.g. stock Windows).
+    """
+    try:
+        import curses
+    except ImportError as exc:
+        from .errors import UnsupportedError
+        raise UnsupportedError("the VidDown TUI needs curses (available on Linux/macOS; on Windows install `windows-curses` or use the CLI flags)") from exc
+    import threading
+    from .batch import run_batch
+    from .errors import UnsupportedError  # noqa: F401  (re-exported for callers)
+    from .models import DownloadResult
+
+    def _save():
+        if queue_file:
+            try: state.queue.save(queue_file)
+            except OSError as exc: state.message = f"Could not save queue: {exc}"
+
+    def _start_download(indices):
+        if download_one is None:
+            state.message = "No downloader configured for this session."; return
+        if state.running:
+            state.message = "Downloads already running…"; return
+        items = [state.queue.items[i] for i in indices if 0 <= i < len(state.queue.items)]
+        if not items: return
+        state.running = True
+        state.message = f"Downloading {len(items)} item(s)…"
+        def worker():
+            def proc(item):
+                item.status = "fetching"
+                def cb(done, total):
+                    item.bytes_done = done; item.bytes_total = total; item.status = "downloading"
+                try: code = download_one(item, cb)
+                except Exception as exc: return DownloadResult(item.url, None, "error", item.bytes_done, str(exc), item.format_id)
+                return DownloadResult(item.url, None, "downloaded" if code == 0 else "error",
+                                      item.bytes_done, "" if code == 0 else "failed (see CLI output/errors)", item.format_id)
+            try: run_batch(items, proc, workers=state.concurrent)
+            finally:
+                state.running = False; state.message = "Downloads finished."; _save()
+        threading.Thread(target=worker, daemon=True).start()
+
+    def main(stdscr):
+        try: curses.curs_set(0)
+        except curses.error: pass
+        try:
+            curses.start_color(); curses.use_default_colors()
+            curses.init_pair(1, curses.COLOR_GREEN, -1)
+            curses.init_pair(2, curses.COLOR_YELLOW, -1)
+            curses.init_pair(3, curses.COLOR_RED, -1)
+            curses.init_pair(4, curses.COLOR_WHITE, -1)
+        except curses.error:
+            pass
+        def attr(style):
+            pairs = {"accent": getattr(curses, "color_pair", lambda n: 0)(1) if hasattr(curses, "color_pair") else 0}
+            base = {"accent": curses.A_BOLD, "dim": curses.A_DIM, "warn": curses.A_BOLD,
+                    "error": curses.A_BOLD, "selected": curses.A_REVERSE | curses.A_BOLD,
+                    "header": curses.A_BOLD}
+            pair_n = {"accent": 1, "warn": 2, "error": 3, "header": 4}.get(style, 0)
+            a = base.get(style, 0)
+            if pair_n:
+                try: a |= curses.color_pair(pair_n)
+                except Exception: pass
+            return a
+        stdscr.timeout(100)
+        while True:
+            height, width = stdscr.getmaxyx()
+            lines = render_frame(state, width, height)
+            stdscr.erase()
+            for y, segs in enumerate(lines):
+                x = 0
+                for seg in segs:
+                    if x >= width: break
+                    text = seg.text[: max(0, width - x)]
+                    if text:
+                        try: stdscr.addstr(y, x, text, attr(seg.style))
+                        except curses.error: pass
+                    x += len(text)
+            stdscr.refresh()
+            try: code = stdscr.getch()
+            except KeyboardInterrupt: break
+            if code < 0: continue
+            action = handle_key(state, curses_key_name(code))
+            if action == "quit": break
+            if action == "download_selected": _start_download([state.selected])
+            elif action == "download_all": _start_download(list(range(len(state.queue.items))))
+            elif action in ("add", "remove", "clear", "output"): _save()
+        _save()
+    curses.wrapper(main)
