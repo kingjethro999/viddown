@@ -288,18 +288,19 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
         try: curses.curs_set(0)
         except curses.error: pass
         try:
-            curses.start_color(); curses.use_default_colors()
-            curses.init_pair(1, curses.COLOR_GREEN, -1)
-            curses.init_pair(2, curses.COLOR_YELLOW, -1)
-            curses.init_pair(3, curses.COLOR_RED, -1)
-            curses.init_pair(4, curses.COLOR_WHITE, -1)
+            curses.start_color()
+            curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
+            curses.init_pair(2, curses.COLOR_YELLOW, curses.COLOR_BLACK)
+            curses.init_pair(3, curses.COLOR_RED, curses.COLOR_BLACK)
+            curses.init_pair(4, curses.COLOR_WHITE, curses.COLOR_BLACK)
+            stdscr.bkgd(" ", curses.color_pair(4))  # dark surface everywhere
         except curses.error:
             pass
         def attr(style):
             base = {"accent": curses.A_BOLD, "dim": curses.A_DIM, "warn": curses.A_BOLD,
                     "error": curses.A_BOLD, "selected": curses.A_REVERSE | curses.A_BOLD,
                     "header": curses.A_BOLD}
-            pair_n = {"accent": 1, "warn": 2, "error": 3, "header": 4}.get(style, 0)
+            pair_n = {"accent": 1, "warn": 2, "error": 3, "header": 4, "selected": 1, "plain": 4}.get(style, 0)
             a = base.get(style, 0)
             if pair_n:
                 try: a |= curses.color_pair(pair_n)
