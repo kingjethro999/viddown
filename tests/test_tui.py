@@ -6,12 +6,13 @@ class TestTuiState(unittest.TestCase):
         for ch in text: handle_key(s, ch)
     def test_add_via_input_and_dedupe(self):
         s = TuiState(); self.type_text(s, "https://example.com/a.mp4")
-        self.assertEqual(handle_key(s, "enter"), "add"); self.assertEqual(len(s.queue.items), 1)
+        self.assertEqual(handle_key(s, "enter"), "download_selected"); self.assertEqual(len(s.queue.items), 1)
         self.type_text(s, "https://example.com/a.mp4"); s.add_from_input()
         self.assertEqual(len(s.queue.items), 1); self.assertIn("Already", s.message)
     def test_invalid_url_keeps_text(self):
         s = TuiState(); self.type_text(s, "not a url")
         self.assertFalse(s.add_from_input()); self.assertIn("Invalid URL", s.message)
+        self.assertEqual(handle_key(s, "enter"), "add")  # invalid: no download triggered
     def test_list_keys_format_concurrent_output(self):
         s = TuiState(); s.queue.add("https://x/a.mp4"); s.queue.add("https://x/b.mp4")
         handle_key(s, "tab"); handle_key(s, "down"); self.assertEqual(s.selected, 1)
