@@ -4,13 +4,13 @@ Only publicly accessible media is downloaded. VidDown never bypasses DRM,
 paywalls, or login walls; see docs/limitations-and-ethics.md.
 """
 from __future__ import annotations
-import argparse, json, re, shlex, subprocess, sys, time
+import argparse, copy, json, re, shlex, subprocess, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
 from .batch import BatchItem, BatchQueue, run_batch
 from .client import HttpClient
-from .config import build_config
+from .config import build_config, config_dir
 from .downloader import DownloadOptions, Downloader, select_candidates
 from .errors import DownloadError, ValidationError, VidDownError
 from .ffmpeg import convert_subtitle, embed_subtitles, extract_audio
@@ -264,6 +264,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch-log", default=None, help="append one JSON line per URL (result log)")
     p.add_argument("--save-queue", default=None, metavar="FILE", help="save the given URLs as a batch queue and exit")
     p.add_argument("--from-queue", default=None, metavar="FILE", help="download URLs from a saved batch queue, then update it")
+    p.add_argument("--tui", action="store_true", help="open the terminal queue UI (Stacher-style: URL bar + batch queue)")
+    p.add_argument("--queue-file", default=None, help="TUI queue persistence file (default: config dir/queue.json)")
     return p
 
 def main(argv=None) -> int:
@@ -281,6 +283,8 @@ def main(argv=None) -> int:
             return 1 if any(c["status"] == "fail" for c in checks) else 0
         if getattr(args, "save_queue", None) and getattr(args, "from_queue", None):
             raise ValidationError("--save-queue and --from-queue cannot be used together")
+        if getattr(args, "tui", False) and (getattr(args, "save_queue", None) or getattr(args, "from_queue", None)):
+            raise ValidationError("--tui cannot be combined with --save-queue/--from-queue (the TUI has its own --queue-file)")
         if getattr(args, "batch_concurrent", 1) is not None and int(args.batch_concurrent) < 1:
             raise ValidationError("--batch-concurrent must be >= 1")
         queue = None
@@ -291,7 +295,7 @@ def main(argv=None) -> int:
             urls = queue.urls()
         else:
             urls = gather_urls(args)
-        if not urls:
+        if not urls and not getattr(args, "tui", False):
             print("viddown: error: no URL given (pass a URL, --batch-file, --urls-from-stdin, or --from-queue)", file=sys.stderr); return 2
         if getattr(args, "save_queue", None):
             q = BatchQueue(); _added, _dup = q.add_many(urls); q.save(args.save_queue)
@@ -317,6 +321,24 @@ def main(argv=None) -> int:
             raise ValidationError("--max-downloads must be >= 1")
         if getattr(args, "buffer_size", None): args.buffer_size = parse_size(args.buffer_size)
         downloader = Downloader(client)
+        if getattr(args, "tui", False):
+            from .tui import FORMATS as _TUI_FORMATS, TuiState, run_tui
+            qpath = Path(args.queue_file) if getattr(args, "queue_file", None) else (config_dir() / "queue.json")
+            tui_queue = BatchQueue.load(qpath); tui_queue.add_many(urls)
+            tui_state = TuiState(queue=tui_queue, output_dir=args.output_dir or cfg.output_dir or ".",
+                                 format_choice=args.format if args.format in _TUI_FORMATS else "best",
+                                 concurrent=int(getattr(args, "batch_concurrent", 1) or 1),
+                                 message=f"{len(tui_queue.items)} item(s) in queue — paste a URL or press Enter to download.")
+            def _download_one(item, progress_cb):
+                ns = copy.copy(args)
+                ns.format = tui_state.format_choice; ns.all = False
+                ns.output_dir = tui_state.output_dir; ns.output = None
+                ns.quiet = True; ns.no_progress = True
+                ns.playlist_items = None; ns.match_title = None; ns.reject_title = None; ns.match_filter = None
+                ns.dump_json = False; ns.list_formats = False; ns.simulate = False; ns.list_subs = False
+                return process_url(item.url, client, downloader, ns, cfg, progress_callback=progress_cb)
+            run_tui(tui_state, _download_one, queue_file=qpath)
+            return 0
         items = queue.items if queue is not None else [BatchItem(u) for u in urls]
         def _proc(item):
             code = process_url(item.url, client, downloader, args, cfg)
