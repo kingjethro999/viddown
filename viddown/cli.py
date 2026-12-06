@@ -5,8 +5,10 @@ paywalls, or login walls; see docs/limitations-and-ethics.md.
 """
 from __future__ import annotations
 import argparse, json, re, shlex, subprocess, sys, time
+from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
+from .batch import BatchItem, BatchQueue, run_batch
 from .client import HttpClient
 from .config import build_config
 from .downloader import DownloadOptions, Downloader, select_candidates
@@ -14,6 +16,7 @@ from .errors import DownloadError, ValidationError, VidDownError
 from .ffmpeg import convert_subtitle, embed_subtitles, extract_audio
 from .headers import USER_AGENTS, load_cookies_txt, parse_headers
 from .info import format_candidates, resolve_url_media
+from .models import DownloadResult
 from .naming import sanitize_filename, unique_path
 from .progress import Progress
 from .urlutil import validate_url
@@ -257,6 +260,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--completion", choices=["bash", "zsh", "powershell"], default=None, help="print shell completion script and exit")
     p.add_argument("--rate-limit", default=None, help="max download speed, e.g. 500K or 2M (bytes/sec)")
     p.add_argument("--print", dest="print_templates", action="append", default=[], metavar="TEMPLATE", help="print template fields (repeatable), e.g. '%%(title)s'")
+    p.add_argument("--batch-concurrent", type=int, default=1, help="download this many URLs concurrently (default 1)")
+    p.add_argument("--batch-log", default=None, help="append one JSON line per URL (result log)")
+    p.add_argument("--save-queue", default=None, metavar="FILE", help="save the given URLs as a batch queue and exit")
+    p.add_argument("--from-queue", default=None, metavar="FILE", help="download URLs from a saved batch queue, then update it")
     return p
 
 def main(argv=None) -> int:
@@ -272,9 +279,23 @@ def main(argv=None) -> int:
             checks = run_checks()
             print(format_report(checks))
             return 1 if any(c["status"] == "fail" for c in checks) else 0
-        urls = gather_urls(args)
+        if getattr(args, "save_queue", None) and getattr(args, "from_queue", None):
+            raise ValidationError("--save-queue and --from-queue cannot be used together")
+        if getattr(args, "batch_concurrent", 1) is not None and int(args.batch_concurrent) < 1:
+            raise ValidationError("--batch-concurrent must be >= 1")
+        queue = None
+        if getattr(args, "from_queue", None):
+            if args.urls or getattr(args, "batch_file", None) or getattr(args, "urls_from_stdin", False):
+                raise ValidationError("--from-queue cannot be combined with URLs/--batch-file/--urls-from-stdin")
+            queue = BatchQueue.load(args.from_queue)
+            urls = queue.urls()
+        else:
+            urls = gather_urls(args)
         if not urls:
-            print("viddown: error: no URL given (pass a URL, --batch-file, or --urls-from-stdin)", file=sys.stderr); return 2
+            print("viddown: error: no URL given (pass a URL, --batch-file, --urls-from-stdin, or --from-queue)", file=sys.stderr); return 2
+        if getattr(args, "save_queue", None):
+            q = BatchQueue(); _added, _dup = q.add_many(urls); q.save(args.save_queue)
+            print(f"Saved {len(q)} URL(s) to queue {args.save_queue}"); return 0
         headers = parse_headers(args.add_header)
         if args.referer: headers["Referer"] = args.referer
         cookies = load_cookies_txt(args.cookies or cfg.cookies) if (args.cookies or cfg.cookies) else []
@@ -296,10 +317,18 @@ def main(argv=None) -> int:
             raise ValidationError("--max-downloads must be >= 1")
         if getattr(args, "buffer_size", None): args.buffer_size = parse_size(args.buffer_size)
         downloader = Downloader(client)
-        code = 0
-        for url in urls:
-            code = process_url(url, client, downloader, args, cfg) or code
-        return code
+        items = queue.items if queue is not None else [BatchItem(u) for u in urls]
+        def _proc(item):
+            code = process_url(item.url, client, downloader, args, cfg)
+            return DownloadResult(item.url, None, "downloaded" if code == 0 else "error", 0, "" if code == 0 else "failed (see error output above)", item.format_id)
+        def _on_item(item, result):
+            if getattr(args, "batch_log", None):
+                rec = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "url": item.url, "status": item.status, "exit_code": 0 if result.status != "error" else 1}
+                with open(args.batch_log, "a", encoding="utf-8") as fh: fh.write(json.dumps(rec) + "\n")
+        results = run_batch(items, _proc, workers=int(getattr(args, "batch_concurrent", 1) or 1), on_item=_on_item)
+        if queue is not None: queue.save(args.from_queue)
+        return 1 if any(r.status == "error" for r in results) else 0
     except VidDownError as exc:
         print(f"viddown: error: {exc}", file=sys.stderr); return 2
     except BrokenPipeError:
