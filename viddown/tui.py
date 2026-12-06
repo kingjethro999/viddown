@@ -399,7 +399,21 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
                 if not state.running and state.pending_downloads:
                     _start_download(state.pop_pending())
                 continue
-            if code == getattr(curses, "KEY_MOUSE", -999):
+            if code == 27:
+                # Manual escape-sequence decode: some terminals/ncurses builds
+                # deliver arrows as raw ESC [ B even with keypad(True).
+                seq = ""
+                stdscr.timeout(10)
+                for _ in range(8):
+                    c2 = stdscr.getch()
+                    if c2 < 0 or c2 > 255: break
+                    seq += chr(c2)
+                    if seq in ("[A", "[B", "[C", "[D", "[H", "[F", "[5~", "[6~"): break
+                    if len(seq) > 1 and seq[0] == "[" and (seq[-1].isalpha() or seq[-1] == "~"): break
+                stdscr.timeout(100)
+                key_name = {"[A": "up", "[B": "down", "[C": "right", "[D": "left",
+                            "[H": "home", "[F": "end", "[5~": "page_up", "[6~": "page_down"}.get(seq, "esc")
+            elif code == getattr(curses, "KEY_MOUSE", -999):
                 try: _mid, _mx, _my, _mz, bstate = curses.getmouse()
                 except curses.error: continue
                 if bstate & getattr(curses, "BUTTON5_PRESSED", 0): key_name = "wheel_down"
