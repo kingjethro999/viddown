@@ -189,11 +189,25 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
             lines.append([Segment(_pad(("  " + text) if text else "", w), "header" if text == "No downloads yet." else "dim")])
     else:
         from .progress import format_bytes
-        card_h = 6
-        fit = max(1, avail // card_h)
+        def _card_height(it) -> int:
+            wrapped = _wrap2(it.title or it.url, w - 4)
+            title_lines = 2 if wrapped[1].strip() else 1
+            return 4 + title_lines  # borders + badge + title(s) + progress
+        # visible window: accumulate whole cards from a scroll start that keeps selection visible
+        heights = [_card_height(i) for i in items]
+        def _window(start0: int) -> int:
+            used = 0; n = 0
+            idx = start0
+            while idx < len(items):
+                if n and used + heights[idx] > avail: break
+                used += heights[idx]; n += 1; idx += 1
+            return n
         start = 0
-        if state.selected >= fit: start = state.selected - fit + 1
-        start = max(0, min(start, max(0, len(items) - fit)))
+        while start < state.selected:
+            n = _window(start)
+            if start + n > state.selected: break
+            start += 1
+        fit = max(1, _window(start))
         for idx in range(start, min(len(items), start + fit)):
             item = items[idx]; selected = idx == state.selected
             border_style = "selected" if selected else "dim"
@@ -202,7 +216,8 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
             lines.append([Segment(_pad("+" + "-" * (w - 2) + "+", w), border_style)])
             meta = f"{badge}   {size_text}".strip()
             lines.append([Segment("| " + _fit(meta, w - 4).ljust(w - 4) + " |", badge_style)])
-            for tline in _wrap2(item.title or item.url, w - 4):
+            wrapped = _wrap2(item.title or item.url, w - 4)
+            for tline in wrapped[: 2 if wrapped[1].strip() else 1]:
                 lines.append([Segment("| " + _fit(tline, w - 4).ljust(w - 4) + " |", "selected" if selected else "plain")])
             pct = item.progress_percent
             prog = f"[{_bar(pct, 18)}] {pct if pct is not None else '--'}%  {format_bytes(item.bytes_done)}" + (f" / {format_bytes(item.bytes_total)}" if item.bytes_total else "")
@@ -212,9 +227,16 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
             lines.append([Segment(_pad("+" + "-" * (w - 2) + "+", w), border_style)])
     # 5. Footer status bar: waiting/done counts + overall progress
     while len(lines) < h - 2: lines.append([Segment(_pad("", w), "plain")])
-    counts_text = f" {waiting} waiting · {counts.get('done', 0)} done" + (f" · {counts.get('failed', 0)} failed" if counts.get("failed") else "")
+    failed = counts.get("failed", 0)
+    if w >= 56:
+        counts_text = f" {waiting} waiting · {counts.get('done', 0)} done" + (f" · {failed} failed" if failed else "")
+    elif w >= 44:
+        counts_text = f" {waiting} waiting · {counts.get('done', 0)} done" + (f" · {failed} failed" if failed else "")
+    else:
+        counts_text = f" {waiting} waiting · {counts.get('done', 0)} done"
     overall = state.queue.overall_percent()
-    bar_w = max(8, w // 4)
+    overhead = len("[] 100% ")  # brackets + percent + spaces
+    bar_w = max(3, min(max(8, w // 4), max(3, w - len(counts_text) - overhead)))
     right_text = f"[{_bar(overall, bar_w)}] {overall}% "
     mid = max(0, w - len(counts_text) - len(right_text))
     lines.append([Segment(counts_text + " " * mid, "dim"), Segment(right_text, "accent")])
