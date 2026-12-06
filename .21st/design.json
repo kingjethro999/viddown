@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "project": {
+    "name": "viddown",
+    "productType": "developer CLI tool (media downloader)",
+    "stack": [
+      "python-curses-tui",
+      "python-cli"
+    ]
+  },
+  "sources": {
+    "tokens": [],
+    "components": [],
+    "assets": [],
+    "instructions": [
+      "AGENTS.md",
+      "CLAUDE.md"
+    ]
+  },
+  "design": {
+    "colorMode": "dark",
+    "colors": {},
+    "typography": {},
+    "spacing": {},
+    "radius": {},
+    "shadows": {},
+    "motion": {},
+    "density": "compact"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [],
+    "avoid": [
+      "decorative gradients",
+      "glass effects",
+      "hosted generate (aiGenerationEnabled=false)"
+    ]
+  },
+  "decisions": [
+    {
+      "choice": "Stacher-like queue layout adapted to terminal: top URL bar with format selector + download action, toolbar (output/concurrent), queue cards with status/title/size/progress, bottom status bar with waiting/done counts + overall progress",
+      "source": "user screenshot + 21st search (upload-queue/progress patterns); AI generation disabled, implemented locally in curses",
+      "mode": "Operate (code-led)"
+    }
+  ],
+  "evidence": [
+    {
+      "fact": "project.instructions",
+      "source": "AGENTS.md"
+    },
+    {
+      "fact": "project.instructions",
+      "source": "CLAUDE.md"
+    }
+  ],
+  "generatedAt": "2026-12-06T00:05:20.326Z"
+}
