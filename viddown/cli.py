@@ -106,7 +106,7 @@ def _download_thumbnails(info, client, output_dir: str, args) -> None:
         dest.write_bytes(data)
         if not args.quiet: print(f"[{cand.format_id}] Downloaded thumbnail -> {dest}")
 
-def process_url(url: str, client, downloader: Downloader, args, cfg, progress_callback=None) -> int:
+def process_url(url: str, client, downloader: Downloader, args, cfg, progress_callback=None, results=None) -> int:
     try:
         info = resolve_url_media(url, client)
         _title = info.title or ""
@@ -186,6 +186,10 @@ def process_url(url: str, client, downloader: Downloader, args, cfg, progress_ca
                     except OSError: pass
             if getattr(args, "max_downloads", None) and idx >= args.max_downloads:
                 break
+            if results is not None:
+                try: _sz = final_path.stat().st_size if final_path is not None else result.bytes_downloaded
+                except OSError: _sz = result.bytes_downloaded
+                results.append(DownloadResult(result.url, final_path, result.status, _sz, result.message, result.format_id))
             if getattr(args, "sleep_interval", 0):
                 time.sleep(float(args.sleep_interval))
         if getattr(args, "write_thumbnail", False):
