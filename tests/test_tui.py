@@ -104,3 +104,24 @@ class TestPendingDownloads(unittest.TestCase):
         self.assertEqual(handle_key(s, "enter"), "download_all")
         s2 = TuiState()
         self.assertEqual(handle_key(s2, "enter"), "add")  # nothing queued: just the hint message
+
+class TestNavigationKeys(unittest.TestCase):
+    def test_arrows_work_from_url_bar_focus(self):
+        s = TuiState()
+        for i in range(8): s.queue.add(f"https://x/{i}.mp4")
+        self.assertEqual(s.focus, "input")
+        handle_key(s, "down"); self.assertEqual((s.focus, s.selected), ("list", 1))
+        handle_key(s, "down"); self.assertEqual(s.selected, 2)
+    def test_wheel_page_home_end(self):
+        s = TuiState()
+        for i in range(12): s.queue.add(f"https://x/{i}.mp4")
+        handle_key(s, "wheel_down"); self.assertEqual(s.selected, 1)
+        handle_key(s, "page_down"); self.assertEqual(s.selected, 6)
+        handle_key(s, "end"); self.assertEqual(s.selected, 11)
+        handle_key(s, "page_up"); self.assertEqual(s.selected, 6)
+        handle_key(s, "home"); self.assertEqual(s.selected, 0)
+        handle_key(s, "wheel_up"); self.assertEqual(s.selected, 0)  # clamped
+    def test_key_names_for_paging_keys(self):
+        from viddown.tui import curses_key_name
+        self.assertEqual(curses_key_name(338), "page_down"); self.assertEqual(curses_key_name(339), "page_up")
+        self.assertEqual(curses_key_name(262), "home"); self.assertEqual(curses_key_name(360), "end")
