@@ -4,7 +4,7 @@ Only publicly accessible media is downloaded. VidDown never bypasses DRM,
 paywalls, or login walls; see docs/limitations-and-ethics.md.
 """
 from __future__ import annotations
-import argparse, copy, json, re, shlex, subprocess, sys, time
+import argparse, copy, json, re, shlex, subprocess, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
@@ -364,11 +364,13 @@ def main(argv=None) -> int:
         def _proc(item):
             code = process_url(item.url, client, downloader, args, cfg)
             return DownloadResult(item.url, None, "downloaded" if code == 0 else "error", 0, "" if code == 0 else "failed (see error output above)", item.format_id)
+        _log_lock = threading.Lock()
         def _on_item(item, result):
             if getattr(args, "batch_log", None):
                 rec = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                        "url": item.url, "status": item.status, "exit_code": 0 if result.status != "error" else 1}
-                with open(args.batch_log, "a", encoding="utf-8") as fh: fh.write(json.dumps(rec) + "\n")
+                with _log_lock:  # concurrent workers must not race appends (esp. Windows)
+                    with open(args.batch_log, "a", encoding="utf-8") as fh: fh.write(json.dumps(rec) + "\n")
         results = run_batch(items, _proc, workers=int(getattr(args, "batch_concurrent", 1) or 1), on_item=_on_item)
         if queue is not None: queue.save(args.from_queue)
         return 1 if any(r.status == "error" for r in results) else 0
