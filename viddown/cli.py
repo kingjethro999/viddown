@@ -106,7 +106,7 @@ def _download_thumbnails(info, client, output_dir: str, args) -> None:
         dest.write_bytes(data)
         if not args.quiet: print(f"[{cand.format_id}] Downloaded thumbnail -> {dest}")
 
-def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
+def process_url(url: str, client, downloader: Downloader, args, cfg, progress_callback=None) -> int:
     try:
         info = resolve_url_media(url, client)
         _title = info.title or ""
@@ -156,13 +156,13 @@ def process_url(url: str, client, downloader: Downloader, args, cfg) -> int:
         archive = DownloadArchive(args.download_archive) if getattr(args, "download_archive", None) else None
         media_results = []
         for idx, cand in enumerate(candidates, 1):
-            progress = Progress(enabled=not args.quiet and not getattr(args, "no_progress", False))
+            progress = Progress(enabled=not args.quiet and not getattr(args, "no_progress", False)) if progress_callback is None else None
             opts = DownloadOptions(output_dir=output_dir, output_template=args.output,
                 overwrite=args.force, resume=not args.no_resume, restrict_filenames=args.restrict_filenames,
-                threads=args.threads, archive=archive, progress=progress.update, quiet=args.quiet, chunk_size=getattr(args, 'buffer_size', None) or 65536,
+                threads=args.threads, archive=archive, progress=(progress_callback or progress.update), quiet=args.quiet, chunk_size=getattr(args, 'buffer_size', None) or 65536,
                 max_filesize=getattr(args, "max_filesize", None), min_filesize=getattr(args, "min_filesize", None), rate_limit=getattr(args, "rate_limit", None))
             result = downloader.download(cand, info, opts, index=idx)
-            progress.finish()
+            if progress is not None: progress.finish()
             if result.status == "skipped":
                 if not args.quiet: print(f"[{cand.format_id}] Skipped (archive): {cand.url}")
                 if getattr(args, "break_on_existing", False): return 0
