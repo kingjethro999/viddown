@@ -89,7 +89,8 @@ def handle_key(state: TuiState, key: str) -> str:
         buf = "input_text" if state.focus == "input" else "output_text"
         if key == "enter":
             if state.focus == "input":
-                state.add_from_input(); return "add"
+                # Stacher pattern: Enter in the URL bar adds AND downloads.
+                return "download_selected" if state.add_from_input() else "add"
             state.confirm_output(); return "output"
         if key == "esc" or key == "tab":
             state.focus = "list"; return "focus"
@@ -165,7 +166,7 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
     # 2. URL bar (bordered, format selector + download action at right edge)
     lines.append([Segment("+" + "-" * (w - 2) + "+", "dim")])
     suffix = f"[{state.format_choice}] [Download] "
-    placeholder = state.input_text if state.input_text else "Paste a URL and press Enter to add it..."
+    placeholder = state.input_text if state.input_text else "Paste a URL and press Enter to download it..."
     mid_len = max(0, w - 2 - len(suffix))
     style = "plain" if state.input_text else "dim"
     lines.append([Segment("|", "dim"), Segment(_fit(" " + placeholder, mid_len).ljust(mid_len), style),
@@ -181,8 +182,8 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
     items = state.queue.items
     if not items:
         empty = ["", "No downloads yet.", "",
-                 "Paste a URL in the bar above and press Enter to add it to the queue.",
-                 "Then press Tab, select with arrows, Enter to download (D = all).",
+                 "Paste a URL in the bar above and press Enter — it queues and downloads.",
+                 "Tab focuses the list: arrows move, Enter downloads selection, D downloads all.",
                  "f cycles format · o output folder · +/- concurrency · q quit"]
         for i in range(avail):
             text = empty[i] if i < len(empty) else ""
@@ -247,7 +248,7 @@ def render_frame(state: TuiState, width: int, height: int) -> list[list[Segment]
     elif state.message:
         lines.append([Segment(_pad(" " + state.message, w), "accent")])
     elif state.focus == "input":
-        lines.append([Segment(_pad(" Enter: add URL · Tab: queue list · Ctrl-C: quit", w), "dim")])
+        lines.append([Segment(_pad(" Enter: add + download URL · Tab: queue list · Ctrl-C: quit", w), "dim")])
     else:
         lines.append([Segment(_pad(" ↑↓: move · Enter: download · D: all · x: remove · f: format · o: output · q: quit", w), "dim")])
     return lines[:h]
@@ -348,8 +349,8 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
             if code < 0: continue
             action = handle_key(state, curses_key_name(code))
             if action == "quit": break
-            if action == "download_selected": _start_download([state.selected])
-            elif action == "download_all": _start_download(list(range(len(state.queue.items))))
+            if action == "download_selected": _save(); _start_download([state.selected])
+            elif action == "download_all": _save(); _start_download(list(range(len(state.queue.items))))
             elif action in ("add", "remove", "clear", "output"): _save()
         _save()
     curses.wrapper(main)
