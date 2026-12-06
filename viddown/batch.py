@@ -119,3 +119,34 @@ class BatchQueue:
         try: data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc: raise ValidationError(f"could not read queue file {p}: {exc}") from exc
         return cls.from_dict(data)
+
+def _apply_result(item: BatchItem, result: DownloadResult) -> None:
+    item.bytes_done = max(item.bytes_done, int(result.bytes_downloaded or 0))
+    if result.path is not None: item.output = str(result.path)
+    if result.message: item.message = result.message
+    if result.format_id and not item.format_id: item.format_id = result.format_id
+    item.status = {"downloaded": "done", "skipped": "skipped", "simulated": "done", "error": "failed"}.get(result.status, "failed" if result.status == "error" else item.status)
+
+def run_batch(items: list[BatchItem], processor, workers: int = 1, on_item=None) -> list[DownloadResult]:
+    """Run processor(item)->DownloadResult over items, preserving input order.
+
+    Processor exceptions (VidDownError or anything else) become failed items,
+    never abort the batch. on_item(item, result) fires in completion order
+    and must be thread-safe when workers > 1.
+    """
+    def handle(item: BatchItem) -> DownloadResult:
+        if item.status not in ("done", "skipped"):
+            item.status = "fetching"
+        try:
+            result = processor(item)
+        except VidDownError as exc:
+            result = DownloadResult(item.url, None, "error", 0, str(exc), item.format_id)
+        except Exception as exc:  # keep the batch alive on unexpected errors
+            result = DownloadResult(item.url, None, "error", 0, f"{type(exc).__name__}: {exc}", item.format_id)
+        _apply_result(item, result)
+        if on_item is not None: on_item(item, result)
+        return result
+    if workers and int(workers) > 1 and len(items) > 1:
+        with ThreadPoolExecutor(max_workers=int(workers)) as pool:
+            return list(pool.map(handle, items))
+    return [handle(i) for i in items]
