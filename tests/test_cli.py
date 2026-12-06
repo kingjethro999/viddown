@@ -270,3 +270,15 @@ class TestTuiFlag(CliCase):
             self.assertTrue(callable(mock_run.call_args[0][1]))
     def test_tui_rejects_queue_combo(self):
         self.assertEqual(self.run_cli("--tui", "--save-queue", "x.json", "https://example.com/a.mp4")[0], 2)
+
+class TestClearQueueCli(CliCase):
+    def test_clear_default_and_custom_queue(self):
+        from viddown.batch import BatchQueue as _BQ
+        qf = self.dir/"home"/"queue.json"
+        _BQ([__import__("viddown.batch", fromlist=["BatchItem"]).BatchItem("https://x/a.mp4")]).save(qf)
+        code, out, err = self.run_cli("--clear-queue")
+        self.assertEqual(code, 0, err); self.assertFalse(qf.exists()); self.assertIn("Cleared", out)
+        code, out, _ = self.run_cli("--clear-queue")  # already gone: still success
+        self.assertEqual(code, 0); self.assertIn("nothing to clear", out)
+        custom = self.dir/"custom.json"; _BQ().save(custom)
+        self.assertEqual(self.run_cli("--clear-queue", str(custom))[0], 0); self.assertFalse(custom.exists())
