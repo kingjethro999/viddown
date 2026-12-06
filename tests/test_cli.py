@@ -282,3 +282,18 @@ class TestClearQueueCli(CliCase):
         self.assertEqual(code, 0); self.assertIn("nothing to clear", out)
         custom = self.dir/"custom.json"; _BQ().save(custom)
         self.assertEqual(self.run_cli("--clear-queue", str(custom))[0], 0); self.assertFalse(custom.exists())
+
+class TestResultsCollector(CliCase):
+    def test_process_url_collects_path_and_bytes(self):
+        with StubServer() as s:
+            info_holder = []
+            client = __import__("viddown.client", fromlist=["HttpClient"]).HttpClient(retries=0, retry_delay=0)
+            from viddown.downloader import Downloader as _DL
+            from viddown.config import build_config as _bc
+            import argparse as _ap
+            args = cli.build_parser().parse_args(["-P", str(self.dir), "--no-progress", s.url("/vid.mp4")])
+            code = cli.process_url(s.url("/vid.mp4"), client, _DL(client), args, _bc({}, path="/nonexistent.toml"), results=info_holder)
+            self.assertEqual(code, 0)
+            self.assertEqual(len(info_holder), 1)
+            self.assertTrue(info_holder[0].path.is_file())
+            self.assertGreater(info_holder[0].bytes_downloaded, 0)
