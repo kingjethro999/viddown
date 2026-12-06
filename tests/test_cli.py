@@ -258,3 +258,15 @@ class TestBatchCli(CliCase):
             self.assertEqual(saved["items"][0]["status"], "done")
     def test_batch_concurrent_validated(self):
         self.assertEqual(self.run_cli("--batch-concurrent", "0", "https://example.com/a.mp4")[0], 2)
+
+class TestTuiFlag(CliCase):
+    def test_tui_seeds_queue_and_calls_runner(self):
+        with StubServer() as s, patch("viddown.tui.run_tui") as mock_run:
+            code, _, err = self.run_cli("--tui", "--queue-file", str(self.dir/"q.json"), s.url("/vid.mp4"))
+            self.assertEqual(code, 0, err)
+            self.assertTrue(mock_run.called)
+            state = mock_run.call_args[0][0]
+            self.assertEqual(state.queue.urls(), [s.url("/vid.mp4")])
+            self.assertTrue(callable(mock_run.call_args[0][1]))
+    def test_tui_rejects_queue_combo(self):
+        self.assertEqual(self.run_cli("--tui", "--save-queue", "x.json", "https://example.com/a.mp4")[0], 2)
