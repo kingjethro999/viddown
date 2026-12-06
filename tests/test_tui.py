@@ -1,0 +1,48 @@
+import unittest
+from viddown.batch import BatchItem
+from viddown.tui import TuiState, handle_key, plain_line, render_frame
+class TestTuiState(unittest.TestCase):
+    def type_text(self, s, text):
+        for ch in text: handle_key(s, ch)
+    def test_add_via_input_and_dedupe(self):
+        s = TuiState(); self.type_text(s, "https://example.com/a.mp4")
+        self.assertEqual(handle_key(s, "enter"), "add"); self.assertEqual(len(s.queue.items), 1)
+        self.type_text(s, "https://example.com/a.mp4"); s.add_from_input()
+        self.assertEqual(len(s.queue.items), 1); self.assertIn("Already", s.message)
+    def test_invalid_url_keeps_text(self):
+        s = TuiState(); self.type_text(s, "not a url")
+        self.assertFalse(s.add_from_input()); self.assertIn("Invalid URL", s.message)
+    def test_list_keys_format_concurrent_output(self):
+        s = TuiState(); s.queue.add("https://x/a.mp4"); s.queue.add("https://x/b.mp4")
+        handle_key(s, "tab"); handle_key(s, "down"); self.assertEqual(s.selected, 1)
+        self.assertEqual(handle_key(s, "f"), "format"); self.assertEqual(s.format_choice, "bestaudio")
+        handle_key(s, "+"); self.assertEqual(s.concurrent, 2)
+        handle_key(s, "o"); self.assertEqual(s.focus, "output")
+        s.output_text = "downloads"; self.assertEqual(handle_key(s, "enter"), "output")
+        self.assertEqual(s.output_dir, "downloads")
+        self.assertEqual(handle_key(s, "x"), "remove"); self.assertEqual(len(s.queue.items), 1)
+        self.assertEqual(handle_key(s, "enter"), "download_selected")
+        self.assertEqual(handle_key(s, "q"), "quit")
+class TestRender(unittest.TestCase):
+    def frame_text(self, s, w=80, h=24):
+        lines = render_frame(s, w, h)
+        self.assertEqual(len(lines), h)
+        self.assertTrue(all(len(plain_line(l)) <= w for l in lines))
+        return "\n".join(plain_line(l) for l in lines)
+    def test_empty_state(self):
+        out = self.frame_text(TuiState())
+        self.assertIn("Paste a URL and press Enter", out); self.assertIn("No downloads yet.", out)
+        self.assertIn("[best] [Download]", out); self.assertIn("0 waiting", out)
+    def test_cards_status_and_footer(self):
+        s = TuiState()
+        done = BatchItem("https://x/a.mp4", "done", title="Finished Video", bytes_done=100, bytes_total=100)
+        down = BatchItem("https://x/b.mp4", "downloading", title="A Very Long Video Title That Should Wrap Onto A Second Line Nicely", bytes_done=50, bytes_total=200)
+        s.queue.items = [done, down]; s.selected = 1
+        out = self.frame_text(s)
+        self.assertIn("COMPLETE", out); self.assertIn("DOWNLOADING 25%", out)
+        self.assertIn("1 waiting · 1 done", out); self.assertIn("50%", out)
+    def test_small_terminal_fits(self):
+        s = TuiState(); s.queue.add("https://example.com/" + "x"*100 + ".mp4")
+        out = self.frame_text(s, 40, 10)
+        self.assertIn("VIDDOWN", out)
+if __name__ == "__main__": unittest.main()
