@@ -9,7 +9,7 @@ repository-code: "https://github.com/kingjethro999/viddown"
 authors:
   - family-names: "Jethro"
     given-names: "King"
-version: "0.21.0"
+version: "0.21.7"
 date-released: "2026-12-06"
 license: "MIT"
 keywords:
