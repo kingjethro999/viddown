@@ -357,6 +357,8 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
         except curses.error: pass
         try: stdscr.keypad(True)  # decode arrows/Home/End/PgUp/PgDn as KEY_* codes
         except curses.error: pass
+        try: curses.mousemask(curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED | curses.BUTTON5_PRESSED)
+        except (curses.error, AttributeError): pass
         try:
             curses.start_color()
             curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
@@ -397,7 +399,15 @@ def run_tui(state: TuiState, download_one=None, queue_file=None) -> None:
                 if not state.running and state.pending_downloads:
                     _start_download(state.pop_pending())
                 continue
-            action = handle_key(state, curses_key_name(code))
+            if code == getattr(curses, "KEY_MOUSE", -999):
+                try: _mid, _mx, _my, _mz, bstate = curses.getmouse()
+                except curses.error: continue
+                if bstate & getattr(curses, "BUTTON5_PRESSED", 0): key_name = "wheel_down"
+                elif bstate & getattr(curses, "BUTTON4_PRESSED", 0): key_name = "wheel_up"
+                else: continue
+            else:
+                key_name = curses_key_name(code)
+            action = handle_key(state, key_name)
             if action == "quit": break
             if action == "download_selected": _save(); _start_download([state.selected], force=True)
             elif action == "download_all": _save(); _start_download(list(range(len(state.queue.items))))
