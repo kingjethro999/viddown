@@ -89,3 +89,24 @@ Exit codes: 0 ok · 1 a URL failed (others may have succeeded) · 2 usage error.
   to finished files until the byte count checks out.
 - **TLS errors on a test server** — `--no-check-certificate` exists for
   your own local testing only; never use it for real sites you care about.
+
+## Batch downloads
+```sh
+viddown --batch-file urls.txt                      # sequential, one URL per line
+viddown --batch-file urls.txt --batch-concurrent 4 # 4 URLs at once
+viddown --batch-file urls.txt --batch-log batch.jsonl
+viddown --save-queue queue.json URL1 URL2          # save now…
+viddown --from-queue queue.json                    # …run later (statuses persist)
+viddown --batch-concurrent 3 --from-queue queue.json -P ~/Videos
+```
+Batch order is preserved in reports even when downloads run concurrently;
+one failing URL never aborts the rest (exit code 1 if any failed).
+
+## TUI (`--tui`)
+Linux/macOS terminal queue UI (Stacher-style layout): URL bar with format
+selector on top, output/concurrency toolbar, queue cards with
+status/title/size/progress, footer with waiting/done counts + overall %.
+Keys: type+Enter add · Tab list · ↑↓/jk select · Enter download · D all ·
+x remove · c clear completed · f/F format · o output (Enter/Esc) · +/- concurrency · q quit.
+State persists to `--queue-file` (default `~/.config/viddown/queue.json`);
+seed it from the CLI: `viddown --tui URL1 URL2`.
