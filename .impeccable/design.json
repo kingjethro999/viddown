@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "surface": "viddown/tui.py",
+  "tokens": {
+    "accent": {"pair": 1, "sgr": 32, "attrs": ["bold"], "role": "primary action, progress, done"},
+    "warn": {"pair": 2, "sgr": 33, "attrs": ["bold"], "role": "fetching"},
+    "error": {"pair": 3, "sgr": 31, "attrs": ["bold"], "role": "failed"},
+    "header": {"pair": 4, "sgr": 37, "attrs": ["bold"], "role": "title"},
+    "dim": {"sgr": 2, "role": "queued, chrome, placeholders"},
+    "selected": {"sgr": 7, "attrs": ["bold"], "role": "selected card"}
+  },
+  "rasters": []
+}
